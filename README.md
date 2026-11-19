@@ -144,6 +144,27 @@ and the source files credit both.
 
 ### 1.6 Phases and steps
 
+**Revised in the review of step 1.6.** On the phantom, a plain mean along z
+classified glass and epoxy as well as the best Non-Local Means setting
+(section 12.1); the gain over the original filter came from averaging along
+the fibre direction, not from the non-local weighting. Whether NLM is needed
+can only be decided on real 1 µm scans, where single fibres are resolved.
+Until then, work that is useful whichever filter wins goes first, and the
+speed work for NLM waits:
+
+1. Phase 1 finishes with the mean along z as a second filter method (step
+   1.7), `denoiser run` offering both methods (step 1.8) and the report
+   (step 1.9).
+2. Phase 4 starts on the phantom and the 5 µm scans (steps 4.1–4.5), so
+   that the classification exists when the 1 µm data arrives.
+3. **Decision point D** when the first 1 µm scan is available: NLM or the
+   mean along z, from the measurements listed below.
+4. Then phase 2 (refactoring and tests of the methods kept), and the speed
+   work and GPU versions of phase 5 only if D keeps NLM.
+
+The speed work that was step 1.7 is now step 5.1. Earlier chapters that
+refer to it as step 1.7 mean step 5.1.
+
 #### Phase 0 — Foundation
 
 | Step | Content | Result |
@@ -163,8 +184,8 @@ and the source files credit both.
 | 1.4 | **Noise estimate.** Sigma estimated from the data with the method of `estimate_noise.py`, or given by hand | Replaces `estimate_noise.py` |
 | 1.5 | **Filter parameters.** Patch radius and search radius settable separately for x, y and z (R5), `h` settable; the sigma table with its cubes stays as the default. Patch-size normalisation and kernel selectable: original behaviour or as in the IPOL paper | Deviations from the papers become explicit choices |
 | 1.6 | **Fast filter and numerical accuracy.** The filter computed with running sums, for all settings of step 1.5, checked against the brute-force filter in double and single precision (scope extended in the review of step 1.5, section 12.9) | Tested accuracy statement |
-| 1.7 | **Speed and memory.** Symmetric shifts, persistent threads, smaller per-thread storage, block I/O, vectorisable prefix sums | Benchmark table against the baseline |
-| 1.8 | **One-command run and run record.** `denoiser run <scan folder>` chains steps 1.1–1.5 and the filter, and writes a record of every setting next to the output | The pipeline of chapter 2 |
+| 1.7 | **Mean along z.** A filter method that averages each voxel with its neighbours along the fibre direction over a settable radius (section 12.5), checked against a brute-force version and on the phantom | Second filter method, fast |
+| 1.8 | **One-command run and run record.** `denoiser run <scan folder>` chains steps 1.1–1.5 and the filter, with the method (NLM or mean along z) as a setting, and writes a record of every setting next to the output | The pipeline of chapter 2 |
 | 1.9 | Phase 1 report | `latex/phase1.tex`, PDF |
 
 Acceptance for phase 1 (revised in the review of step 0.3, section 6.5): with
@@ -174,7 +195,33 @@ original program is measured and reported, and explained by the limited
 accuracy of the original's 32-bit running sums. Every intended difference is
 listed and justified.
 
+#### Decision point D — NLM or mean along z
+
+Added in the review of step 1.6. Taken when the first 1 µm scan is
+available, from:
+
+- **Fibre drift.** Single fibres followed along z: how far a fibre moves
+  sideways over the length of the averaging column, against the fibre
+  diameter. Small drift favours the mean along z.
+- **Noise at 1 µm.** Sigma and the correlation between neighbours (methods
+  of step 1.4); the defaults of steps 1.4 and 1.5 are checked on it, and the
+  column length is set anew in voxels.
+- **Classification with both methods** (phase 4): glass, epoxy and air
+  fractions, and how they differ, overall and near fibre edges and the rod
+  surface.
+- **An independent reference, where available:** the glass fraction from the
+  density of the rod (weighing in air and in water, ASTM D792) or from the
+  datasheet of the rod supplier.
+
+If both methods give the same fractions within the uncertainty of that
+reference, the mean along z becomes the default and phase 5 is dropped. If
+possible, the first 1 µm scan covers a rod that also has a 5 µm scan, and a
+short pilot scan comes before the full scans.
+
 #### Phase 2 — Refactor for readability, tests and GPU replacement
+
+After decision point D. The design of step 2.1 covers the methods kept; the
+backend interface of step 2.5 is needed only if phase 5 goes ahead.
 
 | Step | Content | Result |
 |---|---|---|
@@ -194,28 +241,29 @@ listed and justified.
 
 #### Phase 4 — Material classification and bubble analysis
 
-Added after the review of the research objectives (chapter 5). The steps are
-an outline; they are detailed when phase 2 ends and the first 1 µm scan is
-available.
+Added after the review of the research objectives (chapter 5). Moved ahead
+of phase 2 in the review of step 1.6: steps 4.1–4.5 are developed on the
+phantom and the 5 µm scans, and repeated on the 1 µm data for decision point
+D. The steps are an outline and are detailed when phase 1 ends.
 
 | Step | Content | Result |
 |---|---|---|
 | 4.1 | **Look at the data.** Histograms of the raw and the filtered volume, brightness against distance from the rod axis, values in the bore hole and in the air outside the rod | Numbers for contrast, noise and drift |
-| 4.2 | **Classification.** Label every voxel as glass, epoxy or air from the filtered volume. Output: a label volume as `.vol` plus `.vgi` | Label volume; scored on the phantom |
+| 4.2 | **Classification.** Label every voxel as glass, epoxy or air from the filtered volume, with either filter method. Output: a label volume as `.vol` plus `.vgi` | Label volume; scored on the phantom; glass fraction for comparison with the density |
 | 4.3 | **Masks.** Epoxy mask shrunk away from fibre edges by a settable number of voxels; reference region inside the bore hole | Voxel sets for step 4.4 |
 | 4.4 | **Bubble search in the raw data.** Raw values of the masked epoxy voxels compared with the epoxy level and with the air level from the bore hole; connected groups of low voxels listed with position, size, mean value and significance | Candidate list and a record of the settings |
 | 4.5 | **Validation.** Phantom with voids of known size and position: share found against void size, false alarms per volume | Smallest bubble size that can be found reliably |
 | 4.6 | Phase 4 report | `latex/phase4.tex`, PDF |
 
-#### Phase 5 — GPU versions
+#### Phase 5 — Speed of NLM and GPU versions
 
-Added because a 1 µm scan is about three times the present size (section 5.6,
-requirement R9). Outline only: the subfunctions of phase 2 are replaced one at
-a time by CUDA versions on the second machine, each checked against the CPU
-reference with the comparison tool of step 2.4. The volume is processed block
-by block, so it need not fit in GPU memory. Whether phase 5 comes before or
-after phase 4 is decided at the end of phase 2, from the run times measured by
-then.
+Only if decision point D keeps NLM (revised in the review of step 1.6).
+
+| Step | Content | Result |
+|---|---|---|
+| 5.1 | **Speed and memory on the CPU** (formerly step 1.7). Buffers that fit the processor cache, threads within a block, symmetric shifts, block I/O; starting points in section 13.9 | Benchmark table against the baseline |
+| 5.2 | **GPU versions.** Added because a 1 µm scan is about three times the present size (section 5.6, requirement R9). The subfunctions of phase 2 are replaced one at a time by CUDA versions on the second machine, each checked against the CPU reference with the comparison tool of step 2.4. The volume is processed block by block, so it need not fit in GPU memory | Run time of a 1 µm scan |
+| 5.3 | Phase 5 report | `latex/phase5.tex`, PDF |
 
 ### 1.7 Risks
 
@@ -228,6 +276,8 @@ then.
 | Readable reference becomes too slow for full volumes | Phase 1 optimised path kept as a second backend |
 | The 5 µm scans resolve a fibre with only 4 voxels, so they say little about how the filter behaves on 1 µm data | The phantom imitates the 1 µm case; defaults are reviewed when the first 1 µm scan arrives |
 | The filter removes or blurs the small bubbles that are the target | Bubbles are searched in the raw data; the filtered volume is used only for the material labels (section 5.2) |
+| The mean along z blurs fibres that wander, which the phantom with its straight fibres cannot show | Fibre drift is measured on the first 1 µm scan (decision point D); NLM stays available as the fallback |
+| No independent measurement of the glass fraction | Density of the rod by weighing in air and in water, or the datasheet of the supplier (decision point D) |
 
 ### 1.8 Decisions from the plan review
 
@@ -239,6 +289,7 @@ then.
 | 4 | GPU family | NVIDIA/CUDA |
 | 5 | LaTeX | Revised: TeX Live on the second machine replaces MiKTeX on the Windows PC |
 | 6 | Original code and emails | Removed from the remote repository; `ORIGINAL_CODE` is local only |
+| 7 | Speed work for NLM before knowing whether NLM is needed (review of step 1.6) | Deferred: mean along z and `denoiser run` first, phase 4 ahead of phase 2, decision point D on the first 1 µm scan; speed and GPU work (phase 5) only if NLM is kept. See section 1.6 |
 
 **Decision for question 3 (approved).** Keep the behaviour of the original code
 (which is also the behaviour of the ImageJ plugin) as the default through
@@ -2456,7 +2507,7 @@ patch voxel by voxel.
    machine, against an estimated 360 s for the original program (section
    7.3). With the rod defaults it takes 144 s in double and 106 s in single
    precision. Per voxel and position it is slow (13.6); that is the task of
-   step 1.7.
+   step 5.1 (formerly 1.7).
 
 ### 13.2 What was added
 
@@ -2647,7 +2698,9 @@ of it the brute-force filter on the 232³ crop).
 
 ### 13.9 Open points
 
-- **Speed is for step 1.7**, and this step shows where to start: buffers
+- **Speed is for step 5.1** (formerly step 1.7; deferred in the review of
+  this step until decision point D, section 1.6), and this step shows where
+  to start: buffers
   that fit the cache (smaller blocks, or several shifts per pass over a
   smaller tile), threads within a block so small volumes use all of them,
   and single precision for the running sums. The goal set by the baseline

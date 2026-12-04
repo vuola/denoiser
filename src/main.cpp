@@ -4,9 +4,8 @@
 // Licensed under the GNU General Public License v3; see LICENSE.
 //
 // Command-line entry point. The commands "info" (step 1.1), "crop" and
-// "profile" (step 1.3) and "noise" (step 1.4) are implemented; "run" is
-// recognised and follows in a later step of phase 1 (docs/log.md sections 1.6
-// and 2.4).
+// "profile" (step 1.3), "noise" (step 1.4) and "zmean" (step 1.7) are
+// implemented; "run" is recognised and follows in step 1.8 (README.md).
 
 #include <algorithm>
 #include <cmath>
@@ -26,6 +25,7 @@
 #include "radial_profile.hpp"
 #include "scan_reader.hpp"
 #include "version.hpp"
+#include "z_mean.hpp"
 
 namespace {
 
@@ -55,6 +55,7 @@ void print_usage(std::ostream& out) {
            "  denoiser crop    <scan> <region> --out DIR write a region as a scan of its own\n"
            "  denoiser profile <scan> [options]          brightness against distance from the axis\n"
            "  denoiser noise   <scan> [options]          estimate the noise sigma\n"
+           "  denoiser zmean   <scan> --radius R --out DIR   mean along z (the fibres)\n"
            "  denoiser run     <scan> [options]          denoise the scan\n"
            "  denoiser --version\n"
            "  denoiser --help\n"
@@ -86,6 +87,12 @@ void print_usage(std::ostream& out) {
            "  --lags N           largest distance in the table of estimates from\n"
            "                     differences between voxels 1 to N apart (default 6;\n"
            "                     0 leaves the table out)\n"
+           "\n"
+           "zmean: each voxel becomes the mean of itself and R neighbours above and\n"
+           "below along z; the edge slices are repeated at the ends of the scan\n"
+           "  --radius R         neighbours on each side (required)\n"
+           "  --roi ... or --centre-cube N   filter a region only (default: whole scan)\n"
+           "The result is DIR/<name>.vol and .vgi and DIR/zmean_record.txt.\n"
            "\n"
            "The command run is not implemented yet.\n";
 }
@@ -362,6 +369,32 @@ int run_info(const std::vector<std::string>& words) {
  * @throws std::invalid_argument for a wrong command line.
  * @throws std::runtime_error if a file cannot be read or written.
  */
+/**
+ * @brief Create the output folder DIR and return DIR/<name>, <name> being
+ *        the last part of DIR, without extension.
+ * @param out The folder given with --out.
+ * @return The path of the output files without extension.
+ * @throws std::invalid_argument if DIR has no usable name.
+ * @throws std::runtime_error if the folder cannot be created.
+ */
+std::filesystem::path output_folder(const std::string& out) {
+    namespace fs = std::filesystem;
+    const fs::path folder = fs::path(out).lexically_normal();
+    fs::path name = folder.filename();
+    if (name.empty()) {
+        name = folder.parent_path().filename();  // DIR was given with a trailing slash
+    }
+    if (name.empty() || name == "." || name == "..") {
+        throw std::invalid_argument("--out needs a folder name, found '" + out + "'");
+    }
+    std::error_code error;
+    fs::create_directories(folder, error);
+    if (error) {
+        throw std::runtime_error(out + ": cannot create the folder (" + error.message() + ")");
+    }
+    return folder / name;
+}
+
 int run_crop(std::vector<std::string> words) {
     std::vector<std::string> roi;
     std::vector<std::string> cube;
@@ -376,25 +409,11 @@ int run_crop(std::vector<std::string> words) {
     const denoiser::ScanInfo source = take_scan(words);
     const denoiser::Region region = to_region(roi, cube, source.size);
 
-    namespace fs = std::filesystem;
-    const fs::path folder = fs::path(out[0]).lexically_normal();
-    fs::path name = folder.filename();
-    if (name.empty()) {
-        name = folder.parent_path().filename();  // DIR was given with a trailing slash
-    }
-    if (name.empty() || name == "." || name == "..") {
-        throw std::invalid_argument("--out needs a folder name, found '" + out[0] + "'");
-    }
-    std::error_code error;
-    fs::create_directories(folder, error);
-    if (error) {
-        throw std::runtime_error(out[0] + ": cannot create the folder (" + error.message() + ")");
-    }
-
-    const std::string volume_path = (folder / name).generic_string() + ".vol";
+    const std::filesystem::path stem = output_folder(out[0]);
+    const std::string volume_path = stem.generic_string() + ".vol";
     const denoiser::ScanInfo result = denoiser::cropScan(source, region, volume_path);
 
-    const std::string record_path = (folder / "crop_record.txt").generic_string();
+    const std::string record_path = (stem.parent_path() / "crop_record.txt").generic_string();
     std::ofstream record(record_path, std::ios::binary);
     record << "denoiser " << denoiser::version() << " crop\n"
            << "source = " << source.volume_path << "\n"
@@ -583,6 +602,57 @@ int run_noise(std::vector<std::string> words) {
 }  // namespace
 
 /**
+ * @brief The command "zmean": filter a scan with the mean along z.
+ *
+ * Writes DIR/<name>.vol, DIR/<name>.vgi and DIR/zmean_record.txt with the
+ * source, the region and the radius.
+ *
+ * @param words The command-line words after "zmean".
+ * @return kOk.
+ * @throws std::invalid_argument for a wrong command line.
+ * @throws std::runtime_error if a file cannot be read or written.
+ */
+int run_zmean(std::vector<std::string> words) {
+    std::vector<std::string> roi;
+    std::vector<std::string> cube;
+    std::vector<std::string> radius_word;
+    std::vector<std::string> out;
+    take_region_options(words, roi, cube);
+    if (!take_option(words, "--radius", 1, radius_word)) {
+        throw std::invalid_argument("--radius R is required");
+    }
+    if (!take_option(words, "--out", 1, out)) {
+        throw std::invalid_argument("--out DIR is required");
+    }
+    const int radius = to_voxels(radius_word[0], "the radius", 0);
+    const denoiser::ScanInfo source = take_scan(words);
+    const denoiser::Region region = to_region(roi, cube, source.size);
+
+    const std::filesystem::path stem = output_folder(out[0]);
+    const std::string volume_path = stem.generic_string() + ".vol";
+    const denoiser::ScanInfo result = denoiser::meanAlongZScan(source, region, radius, volume_path);
+
+    const std::string record_path = (stem.parent_path() / "zmean_record.txt").generic_string();
+    std::ofstream record(record_path, std::ios::binary);
+    record << "denoiser " << denoiser::version() << " zmean\n"
+           << "source = " << source.volume_path << "\n"
+           << "source size = " << source.size.width << " " << source.size.height << " "
+           << source.size.depth << "\n"
+           << "first voxel (x y z, counted from 0) = " << region.x0 << " " << region.y0 << " "
+           << region.z0 << "\n"
+           << "size (x y z) = " << region.width << " " << region.height << " " << region.depth << "\n"
+           << "radius = " << radius << " (window of " << 2 * radius + 1 << " slices)\n";
+    if (!record) {
+        throw std::runtime_error(record_path + ": cannot write the record");
+    }
+
+    print_description(std::cout, result);
+    std::cout << "Mean along z: radius " << radius << ", window of " << 2 * radius + 1
+              << " slices\n";
+    return kOk;
+}
+
+/**
  * @brief Program entry point.
  * @param argc Number of command-line words, including the program name.
  * @param argv The command-line words.
@@ -622,6 +692,9 @@ int main(int argc, char* argv[]) {
         }
         if (command == "noise") {
             return run_noise(words);
+        }
+        if (command == "zmean") {
+            return run_zmean(words);
         }
     } catch (const std::invalid_argument& error) {
         std::cerr << "denoiser " << command << ": " << error.what() << "\n";

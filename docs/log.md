@@ -23,6 +23,7 @@ in [README.md](../README.md).**
 | 12 | Step 1.5: filter settings, and which of them suit fibre rods | Done, committed |
 | 13 | Step 1.6: the fast filter and its accuracy | Done, committed |
 | 14 | `Sample3`: first look at the new scan, and plan changes | Reviewed, committed |
+| 15 | Step 1.7: the mean along z | Done, committed |
 
 ---
 
@@ -3016,3 +3017,101 @@ network address. Its host keys were checked to be unchanged, and the SSH
 alias `gpu` now uses the machine's network name, which follows address
 changes. Its clone is at the last pushed commit; the local commit of the
 plan revision is not pushed yet.
+
+## 15. Step 1.7 — The mean along z
+
+Status: **done, committed.**
+
+The second filter method of the plan: every voxel becomes the mean of
+itself and R neighbours above and below it along z, the fibre direction.
+It works on scans larger than the memory.
+
+### 15.1 What was added
+
+| File | Purpose |
+|---|---|
+| `include/z_mean.hpp`, `src/z_mean.cpp` | `meanAlongZ` (volume in memory) and `meanAlongZScan` (scan file in, scan file out) |
+| `src/main.cpp` | Command `denoiser zmean <scan> --radius R --out DIR`, optionally `--roi` or `--centre-cube`; writes `zmean_record.txt` next to the output |
+| `tests/test_z_mean.cpp` | 3 test cases |
+| `run/figures.py`, `latex/figures/*.png` | Figures for the reports, rendered from the scans (section 15.5) |
+
+The program version is now 1.7.0.
+
+How it works: the sum always runs over the 2R + 1 slices in order from the
+lowest to the highest, in double precision, so the in-memory and the file
+version give identical numbers. At the first and last slice of the scan the
+edge slice is repeated, as in the NLM filters. For a region of a scan, the
+neighbours above and below the region are taken from the scan, so the
+result equals that of filtering the whole scan and cutting the region out.
+`meanAlongZScan` holds 2R + 1 slices of the region in memory (for
+`Sample3` and R = 8, 17 slices of 21 MB) and reads every slice once.
+
+### 15.2 Results on `Sample3`
+
+Whole scan, R = 8 (17 slices, 42 µm), on the development machine:
+
+| Quantity | Value |
+|---|---|
+| Run time | 3 min 43 s for 12.0 × 10⁹ voxels, reading 24 GB and writing 24 GB |
+| Check | Slice 1152 of the output equals an independent box mean of 1 × 1 × 17 voxels: 0 voxels differ |
+
+Middle slice (1152), single voxels before and after the filter:
+
+| | Raw | Mean along z, R = 8 |
+|---|---|---|
+| Noise in the bore hole (sd) | 976 | 384 |
+| Histogram of the rod | one broad peak | epoxy peak at 15 650, glass peak at 19 350 |
+| Glass minus epoxy, in units of the noise | 3.8 | 9.6 |
+| Epoxy minus bore-hole air, in units of the noise | 1.3 | 3.3 |
+| Rod voxels darker than the bore-hole air | 2.6 % | 0.35 % |
+
+What the numbers say:
+
+- **Glass and epoxy separate cleanly.** At 9.6 noise units apart, a voxel is
+  put on the wrong side of the midpoint by noise alone about once in a
+  million. Fibres stand out clearly in the slice images.
+- **Air is still not decided voxel by voxel.** Epoxy lies 3.3 noise units
+  above air after the filter, so the air-pocket criterion of README section
+  3 (a region of 200–350 voxels or more) stays necessary.
+- **The noise falls by 2.5, not by √17 = 4.1**, because neighbouring slices
+  share noise (45 % at distance 1, docs/log.md section 14.6). A longer
+  window gains less than its length suggests.
+- **The filter keeps the fibres, which run along z, but dilutes anything
+  short along z.** An air pocket shorter than the window (42 µm at R = 8)
+  is mixed with epoxy. This is why the search for air pockets
+  (step 4.5) works on the raw data and uses the filtered scan only for the
+  material labels.
+- **Run time is no obstacle.** The whole scan takes under 4 minutes, against
+  an estimated 28 hours for NLM (section 14.7).
+
+### 15.3 Tests
+
+`make test`: 58 test cases, 3216 checks, all pass on both machines; the
+build with address and undefined-behaviour checks on the second machine
+reports nothing. Kept to what the goal needs:
+
+| Case | What it checks |
+|---|---|
+| Definition | The result equals the mean written out voxel by voxel, for R = 0, 1, 3 and a window longer than the volume, edges included |
+| Streaming | The file version gives the same values as the in-memory version, rounded to 16 bits, for a region inside a test scan (neighbours from outside the region) and for the whole test scan |
+| Bad arguments | Negative radius, a size that does not match, a region outside the scan |
+
+### 15.4 Open points
+
+- **The radius.** R = 8 is the length that worked best on the phantom,
+  whose fibres are close to those of `Sample3` in voxels. It is chosen
+  finally at decision point D, from the classification.
+
+### 15.5 Figures for the reports
+
+Added in the review of this step: figures useful for the reports are kept in
+`latex/figures/`, rendered by `python run/figures.py` from the local scans.
+All use one grey window (stored counts 12 000–22 000 from black to white).
+
+| File | Content |
+|---|---|
+| `sample3_slice_overview.png` | Slice 1152 of `Sample3`, every 4th voxel: the whole rod, bore hole and surrounding air (section 14.2) |
+| `sample3_section_along_axis.png` | Section along z through the bore-hole axis (y = 1142), every 4th voxel: straight fibres, the bore hole, the degraded ends (sections 14.1, 14.5) |
+| `sample3_borehole_rim.png` | The bore hole and its damaged rim at full resolution, 600 × 600 voxels of slice 1152 (section 14.3) |
+| `sample3_slice_near_end.png` | Slice 100, every 4th voxel: ring artefacts and the bright halo near the end of the scan (section 14.5) |
+| `fibres_raw_vs_zmean.png` | 200 × 200 voxels (0.5 mm) of slice 1152, raw (left) and after the mean along z with R = 8 (right), shown twice enlarged (section 15.2) |

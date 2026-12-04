@@ -34,7 +34,7 @@ every test is kept only if it helps to answer it.
 | Noise estimate | Sigma from differences between voxels 4 apart along z (`denoiser noise`), because neighbouring voxels share noise |
 | NLM filter | Fast version (running sums), single precision by default; double precision reproduces the brute-force reference exactly and is used for checks |
 | NLM settings | Patch along z only and a search window long along z, h = 0.4 σ, summed distance, rational weight. The lengths in voxels are set anew for `Sample3` at decision point D |
-| Mean along z | Second filter method (step 1.7). It classified as well as NLM on the phantom |
+| Mean along z | Second filter method: `denoiser zmean --radius R`, the whole of `Sample3` in about 4 minutes. After it, glass and epoxy are 9.6 noise units apart, epoxy and air 3.3. R = 8 (17 slices) until decision point D. It dilutes anything shorter along z than its window, so air pockets are searched in the raw data |
 | Analysis region | Leaves out the bore hole and its rim (radius below 260 voxels from the bore-hole axis), the outer 100 voxels of the rod and the slices outside 250–2000 |
 | Calibration | Air is not taken from the bore hole or the surrounding air. Epoxy and glass levels are read from histogram peaks per slab of slices and per ring around the axis; the air level follows from them |
 | Air pocket | A clear local cavity darker than the local epoxy level by at least 6 times the noise of its mean. Smallest size: about 9–11 voxels (25 µm) across, or about 5 voxels across and 25 long along the fibres. Smaller dark spots are reported as unresolved |
@@ -45,7 +45,6 @@ every test is kept only if it helps to answer it.
 
 | Step | Content | Result |
 |---|---|---|
-| 1.7 | **Mean along z.** Filter method with a settable length, streaming the volume in slabs; checked against a direct computation | Second filter method |
 | 1.8 | **`denoiser run`.** Scan in, filtered scan out, with the method as a setting and a record of every setting next to the output | One-command pipeline |
 | 1.9 | Phase 1 report | `latex/phase1.tex`, PDF |
 | 4.1 | **Look at the data.** Complete the first look of [log chapter 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) with the tools of 4.2–4.3 | Contrast, noise and drift across the scan |
@@ -97,6 +96,8 @@ No `-ffast-math`, so results compare between machines.
 - The repository holds no scan data, no lab paths and no details of the
   machines used; `ORIGINAL_CODE/` and `data/` (except `data/README.txt`)
   stay local.
+- Figures for the reports go to `latex/figures/`, rendered from the scans
+  by `python run/figures.py`.
 - Licence GPL-3; the code derives from Samuel Väisänen's C++ filter and the
   ImageJ plugin of Behnel and Wagner.
 
@@ -119,3 +120,4 @@ Nothing.
 | 1.5 | Filter settings, defaults for rods | [ch. 12](docs/log.md#12-step-15--filter-settings) |
 | 1.6 | Fast NLM filter and its accuracy | [ch. 13](docs/log.md#13-step-16--the-fast-filter-and-its-accuracy) |
 | — | First look at `Sample3`, plan revised for it | [ch. 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) |
+| 1.7 | Mean along z, `denoiser zmean`; report figures | [ch. 15](docs/log.md#15-step-17--the-mean-along-z) |

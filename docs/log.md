@@ -27,6 +27,7 @@ in [README.md](../README.md).**
 | 16 | Step 1.8: `denoiser run` and the run record | Done, committed |
 | 17 | Step 1.9: phase 1 report | Done, committed |
 | 18 | Step 4.2: analysis region | Done, committed |
+| 19 | Step 4.3: calibration | Done, committed |
 
 ---
 
@@ -3466,3 +3467,178 @@ reports nothing.
 - **The limits stay as decided** (260, 100, slices 250–2000). The images
   give no reason to change them; step 4.3 shows whether the levels near the
   limits differ from those inside.
+
+## 19. Step 4.3 — Calibration
+
+Status: **done, committed.**
+
+Air pockets are searched relative to the local epoxy level, and the levels
+of epoxy and glass drift across the rod and along the scan (chapter 14).
+This step measures the levels of epoxy, glass and air and the noise
+everywhere in the analysis region, cell by cell, and writes them to a table
+that steps 4.4–4.6 read. It also completes the first look at `Sample3` that
+was step 4.1 (decision 9): contrast, noise and drift across the scan.
+
+### 19.1 Main results
+
+1. **Epoxy lies only 0.97–1.26 noise units above air**, 1.05 in the middle
+   of the rod and 1.23 in the outer ring. Epoxy minus air is 896–1 014
+   counts, the raw noise 806–938. Chapter 14 had 1 150 counts and 1.3 units
+   from one slice and the bore-hole air.
+2. **Glass lies 4.1–4.8 noise units above epoxy** (3 700–3 940 counts).
+3. **The levels rise towards the rod surface**, all three by about the same
+   amount: epoxy from 15 286 (ring 200–300 around the rod axis) to 15 822
+   (outer ring), glass from 19 034 to 19 758, air from 14 322 to 14 819.
+   Inside radius 700 the rise is gentle (70–110 counts per 100 voxels);
+   in the outer 250 voxels it steepens. The noise falls towards the
+   surface, from 900–908 to 818.
+4. **Along the scan epoxy is stable to ±40 counts** (slab medians 15 532–
+   15 615). **Glass drops by about 180** from the first to the last slab
+   (19 305 to 19 122), most of it after slice 1250. The noise is 871–927,
+   highest at the bottom of the region.
+5. **The contrast ratio is k = (glass − air) / (epoxy − air) = 4.91**,
+   measured per slab from the bore-hole air and the cell next to the bore
+   hole, the median over slices 250–1499 (4.81–5.15 in those slabs).
+6. **The upper bore hole holds something that is not air.** From about
+   slice 1550 upward the bore hole is about 400 counts brighter (section
+   19.4); k measured there would be 7.6–7.8. Those slabs are left out of k.
+
+### 19.2 What was added
+
+| File | Purpose |
+|---|---|
+| `include/calibration.hpp`, `src/calibration.cpp` | Histogram peaks of epoxy and glass, robust noise from z differences, the calibration of a scan cell by cell, the table as CSV |
+| `src/main.cpp` | Command `denoiser calibrate <filtered> --raw <raw> --region FILE --out CSV [--slabs N] [--ring W] [--ratio-slices Z0 Z1]`; writes the table and `<out>.record.txt` with every setting |
+| `tests/test_calibration.cpp` | 3 test cases |
+| `run/calibration/sample3_levels.csv`, `.record.txt` | The calibration of `Sample3` |
+| `run/figures.py`, `latex/figures/bore_object_*.png` | Two figures of the object in the upper bore hole (section 19.4) |
+
+The program version is now 4.3.0.
+
+### 19.3 Method
+
+- **Cells.** The slices of the region (250–2000) are split into 14 slabs of
+  125 slices; each slab into rings of width 100 around the rod axis, from
+  the exclusion radius of the bore hole outward. The ring index is the
+  distance to the rod axis, which lies 45 voxels from the bore axis; the
+  innermost ring therefore starts at 200 and is cut by the bore-hole
+  exclusion on one side. 8 rings × 14 slabs = 112 cells, each with 9 to 67
+  million voxels.
+- **Epoxy and glass** come from the histogram of the mean along z (R = 8,
+  the default method of `denoiser run`) in each cell, bins of 10 counts.
+  Glass is the highest point of the histogram smoothed over ±50 counts;
+  epoxy the highest local maximum 1 500–6 000 counts below it. Each peak is
+  then refined by fitting a Gaussian (a parabola through the logarithm of
+  the counts) within ±200 counts of it. The epoxy peak was found in every
+  cell.
+- **Noise** is sigma of the raw scan from differences between voxels 4
+  slices apart (as `denoiser noise`), robust: 1.4826 · MAD / √2, on every
+  25th slice of a slab, 0.36–3.2 million pairs per cell. Pockets and fibre
+  edges hardly move the MAD.
+- **Air** cannot be read from a histogram: epoxy holds no air peak. It
+  follows from the ratio k = (G − A) / (E − A): A = E − (G − E) / (k − 1).
+  k is measured where air is known, in the bore hole (voxels within 140 of
+  its axis): per slab, from the bore-hole air peak and the epoxy and glass
+  of the innermost ring. The median over the chosen slabs is used for every
+  cell. This assumes that the three levels drift together, as an offset and
+  a common gain; the outer rings, where all three rise by similar amounts
+  (section 19.5), agree with that.
+- **Run time** on `Sample3`: 68 s for the 4.47 × 10⁹ voxels of the region,
+  reading the filtered scan once and 8 % of the raw slices.
+
+### 19.4 The object in the upper bore hole
+
+The bore-hole air level is 14 274–14 395 from slice 250 to 1499, then
+rises to 14 425 in slab 1500–1624 and 14 703–14 709 above slice 1625. The
+noise there rises only slightly (820 to 832–852).
+
+The figures show why. Below slice 1550 the bore hole is empty
+(`bore_object_slices.png`, left, slice 1300). Above it a faint body of low
+density fills the bore hole, separated from the wall by a thin dark gap,
+with a few bright specks in it (right, slice 1800). On the section through
+the bore axis (`bore_object_section.png`, slices 250–2000 from top to
+bottom) its lower end is rounded and tilted. Means of 16 × 16 voxels of the
+filtered scan place the end at slice 1560 on the bore axis and at
+1570–1670 at 120–170 voxels from it; above the end the level is about 450
+counts higher than the air below. It is material, not air: what it is, the
+scan cannot say. It lies inside the bore hole and so outside the analysis
+region; it matters only for the air level measured there.
+
+A k measured from those slabs (5.5 and 7.6–7.8) is therefore wrong, and
+`--ratio-slices 250 1499` restricts k to the slabs below the object.
+Against the median over all slabs (4.95) this moves the air level by about
+12 counts.
+
+### 19.5 Levels by ring and by slab
+
+Medians over the 14 slabs of each ring:
+
+| Ring | Epoxy | Glass | Air | Noise | G − E | E − A | (E − A) / noise | (G − E) / noise |
+|---|---|---|---|---|---|---|---|---|
+| 200–300 | 15 286 | 19 034 | 14 322 | 900 | 3 748 | 964 | 1.07 | 4.16 |
+| 300–400 | 15 396 | 19 124 | 14 442 | 907 | 3 728 | 954 | 1.05 | 4.11 |
+| 400–500 | 15 469 | 19 186 | 14 524 | 908 | 3 718 | 944 | 1.04 | 4.09 |
+| 500–600 | 15 527 | 19 237 | 14 586 | 903 | 3 710 | 942 | 1.04 | 4.11 |
+| 600–700 | 15 577 | 19 310 | 14 630 | 890 | 3 733 | 946 | 1.06 | 4.20 |
+| 700–800 | 15 627 | 19 416 | 14 659 | 869 | 3 789 | 968 | 1.11 | 4.36 |
+| 800–900 | 15 728 | 19 586 | 14 746 | 842 | 3 858 | 982 | 1.17 | 4.58 |
+| 900–938.5 | 15 822 | 19 758 | 14 819 | 818 | 3 935 | 1 004 | 1.23 | 4.81 |
+
+Medians over the 8 rings of each slab, and the bore-hole air:
+
+| Slices | Epoxy | Glass | Air | Noise | Bore air | Bore noise | k |
+|---|---|---|---|---|---|---|---|
+| 250–374 | 15 615 | 19 305 | 14 671 | 927 | 14 395 | 849 | 5.15 |
+| 375–499 | 15 590 | 19 288 | 14 644 | 901 | 14 378 | 822 | 5.15 |
+| 500–624 | 15 566 | 19 285 | 14 614 | 883 | 14 332 | 801 | 4.95 |
+| 625–749 | 15 549 | 19 283 | 14 593 | 872 | 14 319 | 786 | 4.81 |
+| 750–874 | 15 542 | 19 279 | 14 586 | 871 | 14 319 | 793 | 4.90 |
+| 875–999 | 15 542 | 19 277 | 14 586 | 877 | 14 337 | 793 | 4.96 |
+| 1000–1124 | 15 556 | 19 271 | 14 604 | 881 | 14 321 | 800 | 4.85 |
+| 1125–1249 | 15 550 | 19 276 | 14 596 | 896 | 14 321 | 829 | 4.84 |
+| 1250–1374 | 15 552 | 19 254 | 14 604 | 893 | 14 305 | 817 | 4.91 |
+| 1375–1499 | 15 554 | 19 238 | 14 611 | 895 | 14 274 | 820 | 4.83 |
+| 1500–1624 | 15 544 | 19 204 | 14 607 | 897 | 14 425 | 832 | (5.54) |
+| 1625–1749 | 15 558 | 19 174 | 14 633 | 900 | 14 703 | 837 | (7.74) |
+| 1750–1874 | 15 532 | 19 139 | 14 609 | 904 | 14 709 | 844 | (7.81) |
+| 1875–2000 | 15 552 | 19 122 | 14 639 | 913 | 14 707 | 852 | (7.60) |
+
+The bore-hole air (about 14 320 below slice 1500) equals the air of the
+innermost ring (14 322), as it must, since k is measured there; the slab
+medians of air are higher because they are taken over all rings. The noise in the bore
+hole (786–852) is lower than in the material (871–927): glass fibres and
+epoxy add structure that shows in the z differences.
+
+### 19.6 What it means for the search
+
+- The epoxy–air contrast is about 950 counts, not 1 150. In section 14.10 a
+  pocket needed a core 7.7 noise units of its mean below epoxy; with 950
+  counts that takes a mean noise of about 125 instead of 150: a core of
+  about 350–450 voxels instead of 200–350, about **11–12 voxels (28 µm)
+  across** for a round pocket. Step 4.6 measures the real limit on the
+  phantom.
+- Because epoxy rises by 540 counts from the inner to the outer rings,
+  more than half the epoxy–air contrast, the search must use the local
+  epoxy level of the cell (or one interpolated between cells), not one
+  level for the rod. The table gives it.
+- The glass drop along z (180 counts) is small against G − E (3 700); one
+  glass/epoxy threshold per cell (step 4.4) takes it in.
+
+### 19.7 Tests
+
+`make test`: 66 test cases, 3 331 checks, all pass on both machines; the
+build with address and undefined-behaviour checks on the second machine
+reports nothing.
+
+| Case | What it checks |
+|---|---|
+| Material peaks | Two Gaussian peaks found to within a few counts; a weak epoxy peak under the higher flank of glass; a single peak (no epoxy); a shoulder without a maximum (not taken); an empty histogram |
+| Noise from differences | Sigma of a known Gaussian from a histogram of its differences; an empty histogram |
+| Synthetic calibration | A small volume with rings of known epoxy, glass and air levels (+300 per ring) and known noise, written as scans and calibrated: slabs and rings, levels, noise and air of every cell, the bore-hole air; a brighter bore hole in the upper slab is kept out of k by the ratio slice range, and with all slabs k is the median of both; scans of different sizes, a region beyond the scan and a bad setting are refused |
+
+### 19.8 Open points
+
+- **Inner and outer limits.** The outer ring (900–938.5) differs most; the
+  band of 100 voxels stays, since the levels change smoothly up to it.
+- **Decisions, approved in review:** k from slices 250–1499 only; cells of 125
+  slices × 100 voxels; the search to use the local level of the cell.

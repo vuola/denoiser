@@ -4,8 +4,8 @@
 // Licensed under the GNU General Public License v3; see LICENSE.
 //
 // Command-line entry point: the commands "info" (step 1.1), "crop" and
-// "profile" (step 1.3), "noise" (step 1.4), "run" (steps 1.7 and 1.8) and
-// "region" (step 4.2).
+// "profile" (step 1.3), "noise" (step 1.4), "run" (steps 1.7 and 1.8),
+// "region" (step 4.2) and "calibrate" (step 4.3).
 
 #include <algorithm>
 #include <chrono>
@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "analysis_region.hpp"
+#include "calibration.hpp"
 #include "nlm_scan.hpp"
 #include "noise_estimate.hpp"
 #include "preprocess.hpp"
@@ -59,6 +60,8 @@ void print_usage(std::ostream& out) {
            "  denoiser noise   <scan> [options]          estimate the noise sigma\n"
            "  denoiser run     <scan> --out DIR [options]    denoise the scan\n"
            "  denoiser region  <scan> --region FILE      voxels in the analysis region\n"
+           "  denoiser calibrate <filtered> --raw <scan> --region FILE --out FILE.csv\n"
+           "                                             epoxy, glass, air and noise levels\n"
            "  denoiser --version\n"
            "  denoiser --help\n"
            "\n"
@@ -108,7 +111,18 @@ void print_usage(std::ostream& out) {
            "\n"
            "region: reads an analysis region file (written by run/outlines.py) and\n"
            "prints its limits and how many voxels of the scan lie inside it\n"
-           "  --region FILE      the region file (required)\n";
+           "  --region FILE      the region file (required)\n"
+           "\n"
+           "calibrate: epoxy and glass levels from the histogram peaks of the filtered\n"
+           "scan, noise of the raw scan and the air level that follows, in slabs of\n"
+           "slices times rings around the rod axis within the analysis region\n"
+           "  --raw <scan>       the raw scan (required)\n"
+           "  --region FILE      the analysis region (required)\n"
+           "  --out FILE         the table, CSV (required)\n"
+           "  --slabs N          number of slabs (default 14)\n"
+           "  --ring W           ring width in voxels (default 100)\n"
+           "  --ratio-slices Z0 Z1   measure the contrast ratio k only in the slabs\n"
+           "                     within these slices (default: all)\n";
 }
 
 /**
@@ -808,6 +822,84 @@ int run_region(std::vector<std::string> words) {
 }
 
 /**
+ * @brief The command "calibrate": local epoxy, glass and air levels.
+ *
+ * Writes the table of calibrate() as CSV, a record next to it, and prints
+ * a summary.
+ *
+ * @param words The command-line words after "calibrate".
+ * @return kOk.
+ * @throws std::invalid_argument for a wrong command line or region file.
+ * @throws std::runtime_error if a file cannot be read or written.
+ */
+int run_calibrate(std::vector<std::string> words) {
+    std::string command_line = "denoiser calibrate";
+    for (const std::string& word : words) {
+        command_line += " " + word;
+    }
+    std::vector<std::string> raw_words, region_words, out, slabs_words, ring_words, ratio_words;
+    if (!take_option(words, "--raw", 1, raw_words)) {
+        throw std::invalid_argument("--raw <scan> is required");
+    }
+    if (!take_option(words, "--region", 1, region_words)) {
+        throw std::invalid_argument("--region FILE is required");
+    }
+    if (!take_option(words, "--out", 1, out)) {
+        throw std::invalid_argument("--out FILE is required");
+    }
+    denoiser::CalibrationSettings settings;
+    if (take_option(words, "--slabs", 1, slabs_words)) {
+        settings.slabs = to_voxels(slabs_words[0], "the number of slabs", 1);
+    }
+    if (take_option(words, "--ring", 1, ring_words)) {
+        settings.ring_width = to_voxels(ring_words[0], "the ring width", 1);
+    }
+    const bool has_ratio = take_option(words, "--ratio-slices", 2, ratio_words);
+    if (has_ratio) {
+        settings.ratio_first_slice = to_voxels(ratio_words[0], "the first slice for k", 0);
+        settings.ratio_last_slice = to_voxels(ratio_words[1], "the last slice for k", 0);
+    }
+    const denoiser::ScanInfo filtered = take_scan(words);
+    const denoiser::ScanInfo raw = denoiser::openScan(raw_words[0]);
+    const denoiser::AnalysisRegion region = denoiser::readAnalysisRegion(region_words[0]);
+
+    const auto start = std::chrono::steady_clock::now();
+    const denoiser::Calibration c = denoiser::calibrate(filtered, raw, region, settings);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+
+    std::ofstream table(out[0], std::ios::binary);
+    table << denoiser::calibrationCsv(c);
+    if (!table) {
+        throw std::runtime_error(out[0] + ": cannot write the table");
+    }
+    const std::string record_path = out[0] + ".record.txt";
+    std::ofstream record(record_path, std::ios::binary);
+    record << "denoiser " << denoiser::version() << " calibrate\n"
+           << "command = " << command_line << "\n"
+           << "filtered = " << filtered.volume_path << "\n"
+           << "raw = " << raw.volume_path << "\n"
+           << "region file = " << region_words[0] << "\n"
+           << denoiser::analysisRegionText(region) << "slabs = " << settings.slabs << "\n"
+           << "ring width = " << settings.ring_width << "\n"
+           << "noise: every " << settings.noise_step << "th slice, z differences " << settings.noise_distance
+           << " apart\n"
+           << "bore-hole air: within " << settings.bore_air_radius << " voxels of the bore axis\n"
+           << "ratio k measured in slices = "
+           << (has_ratio ? ratio_words[0] + " " + ratio_words[1] : std::string("all")) << "\n"
+           << std::setprecision(5) << "ratio k = " << c.ratio << "\n"
+           << std::fixed << std::setprecision(1) << "seconds = " << seconds << "\n";
+    if (!record) {
+        throw std::runtime_error(record_path + ": cannot write the record");
+    }
+
+    std::cout << "Cells:        " << c.cells.size() << " (" << c.bore.size() << " slabs)\n"
+              << std::setprecision(4) << "Ratio k:      " << c.ratio << " (glass - air) / (epoxy - air)\n"
+              << std::fixed << std::setprecision(1) << "Time:         " << seconds << " s\n"
+              << "Table:        " << out[0] << "\n";
+    return kOk;
+}
+
+/**
  * @brief Program entry point.
  * @param argc Number of command-line words, including the program name.
  * @param argv The command-line words.
@@ -849,6 +941,9 @@ int main(int argc, char* argv[]) {
         }
         if (command == "region") {
             return run_region(words);
+        }
+        if (command == "calibrate") {
+            return run_calibrate(words);
         }
     } catch (const std::invalid_argument& error) {
         std::cerr << "denoiser " << command << ": " << error.what() << "\n";

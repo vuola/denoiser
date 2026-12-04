@@ -6,7 +6,7 @@
 namespace denoiser {
 
 std::string version() {
-    return "4.2.0";
+    return "4.3.0";
 }
 
 }  // namespace denoiser

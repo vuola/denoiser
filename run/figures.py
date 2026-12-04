@@ -53,6 +53,12 @@ FIGURES = {
     "region_section_along_axis": [(RAW, "y", 1115, (0, 0, 2284, 2304), 4, 1, REGION)],
     "region_borehole_rim": [(RAW, "z", 1125, (842, 816, 600, 600), 1, 1, REGION)],
     "region_surface": [(RAW, "z", 1125, (1984, 816, 300, 600), 1, 1, REGION)],
+    # Step 4.3: the object in the upper bore hole, on the mean along z;
+    # a slice below it (1300) and one within it (1800), and a section
+    # through the bore axis from slice 250 to 2000.
+    "bore_object_slices": [(ZMEAN, "z", 1300, (900, 870, 500, 500), 1, 1),
+                           (ZMEAN, "z", 1800, (900, 870, 500, 500), 1, 1)],
+    "bore_object_section": [(ZMEAN, "y", 1115, (850, 250, 600, 1751), 2, 1)],
 }
 
 

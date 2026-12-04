@@ -72,6 +72,11 @@ FIGURES = {
     "labels_detail": [(RAW, "z", 1125, (600, 1000, 120, 120), 1, 4),
                       (ZMEAN, "z", 1125, (600, 1000, 120, 120), 1, 4),
                       (LABELS, "z", 1125, (600, 1000, 120, 120), 1, 4)],
+    # Decision point D: fibres along z, a section at y = 700 (about 370
+    # voxels from the rod axis), x 950-1149, slices 800-1399; raw and mean
+    # along z.
+    "fibres_along_z": [(RAW, "y", 700, (950, 800, 200, 600), 1, 1),
+                       (ZMEAN, "y", 700, (950, 800, 200, 600), 1, 1)],
     # Step 4.4: NLM against the mean along z in block b2 (an NLM run on
     # x 442-697, y 940-1195, slices 600-727): slice 664, a box of 150 x 150;
     # mean along z, its labels, NLM, its labels.

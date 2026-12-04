@@ -29,6 +29,7 @@ in [README.md](../README.md).**
 | 18 | Step 4.2: analysis region | Done, committed |
 | 19 | Step 4.3: calibration | Done, committed |
 | 20 | Step 4.4: classification | Done, committed |
+| 21 | Decision point D: NLM or mean along z | Done, committed |
 
 ---
 
@@ -3776,3 +3777,111 @@ reports nothing.
   interpolated between cell centres; the whole region classified with the
   mean along z, NLM only on blocks; the air label of a voxel is not used as
   evidence of air.
+
+## 21. Decision point D — NLM or mean along z
+
+Status: **done, committed.**
+
+Decision point D chooses the filter method for `Sample3`: NLM or the mean
+along z (section 1.6, the inputs listed in chapter 1). Step 4.4 compared
+the classifications. This step measures the last physical input, how far
+the fibres move sideways along z, gathers the other inputs, and proposes
+the decision.
+
+### 21.1 Main results
+
+1. **The fibres move by less than half a voxel over the column of the mean
+   along z.** Between slices 16 apart (the span of R = 8) the fibre pattern
+   moves by 0.44 voxels (median of 160 patches), 0.96 at the 95th
+   percentile and 1.34 at most. The fibres are 15 voxels thick.
+2. **The drift is local waviness, not a twist or a tilt.** It grows about
+   in proportion to the distance along z (0.03 voxels per slice, about
+   1.6°; 0.06 or 3.4° at the 95th percentile) in random directions. The
+   component around the axis is below 0.15 voxels over 16 slices at every
+   radius and changes sign, so the rod is not twisted. The tilt of the rod
+   (0.9°) accounts for 0.26 voxels. The drift is the same along the scan
+   and slightly larger near the bore hole.
+3. **What this does to the mean along z:** a fibre edge is spread over
+   about as much as it moves within the column, half a voxel typically and
+   one voxel at most, less than the blur of the reconstruction itself
+   (about one voxel, section 14.10). This matches step 4.4: the labels of
+   NLM and of the mean along z differ at only 1.3–1.6 % of the voxels at
+   fibre edges, and the glass shares by 0.4–0.5 points.
+4. **Proposal: the mean along z with R = 8 is the filter method;** NLM
+   stays in the program as it is, as a check, and the speed and GPU work
+   of phase 5 is dropped.
+
+### 21.2 The inputs of decision point D
+
+| Input (chapter 1) | Finding | Points to |
+|---|---|---|
+| Fibre drift along z | 0.44 voxels median, 1.34 at most over 16 slices, against fibres 15 voxels thick (section 21.3) | Mean along z |
+| Noise of `Sample3` | 898 counts, 45 % shared with the z neighbours. The mean along z with R = 8 leaves 0.44 of it (step 4.4); glass and epoxy are then 4.7 noise units from their threshold. A longer column would gain little for glass and epoxy and double the drift blur | R = 8 |
+| Classification with both methods | 96–97 % of the voxels get the same label; glass shares within 0.5 points, near the bore hole, in the middle and at the surface band alike (chapter 20) | Equivalent |
+| Independent reference for the glass share | The datasheet: over 60 %; the scan gives 71.4 %. No density measurement of the rod is available | Neither; consistent with both |
+| Air pockets found with both (step 4.5) | Not yet available. The pocket search works on the raw data (section 3 of the README); the filter enters only through the glass label, where both agree to 0.5 points. Proposed instead: each candidate of step 4.5 is also checked on an NLM run of its neighbourhood (a block of 256 × 256 × 128 takes one minute) | Mean along z, with NLM as a check |
+| Cost | Mean along z: 4 minutes for the whole scan. NLM: about 9 hours for the analysis region, 24 for the scan | Mean along z |
+
+### 21.3 Measuring the drift
+
+`run/fibre_drift.py` compares a patch of 40 × 40 voxels of raw slice z
+(about 3 × 3 fibres) with slice z + dz, for dz = 4 to 128, at shifts of up
+to 6 voxels in x and y. The shift with the highest normalised
+cross-correlation is refined by a parabola through its neighbours. 160
+patches: radii 400, 550, 700 and 850 from the rod axis, 8 directions,
+slices 300, 650, 1000, 1350 and 1700. The patches move with the rod axis.
+Run time 22 s; the table is `run/drift/fibre_drift.csv`.
+
+| dz | Median shift | 95 % | Largest | Rod tilt alone | Median correlation |
+|---|---|---|---|---|---|
+| 4 | 0.13 | 0.29 | 0.43 | 0.06 | 0.73 |
+| 8 | 0.23 | 0.47 | 0.70 | 0.13 | 0.72 |
+| 16 | 0.44 | 0.96 | 1.34 | 0.26 | 0.70 |
+| 32 | 0.91 | 2.00 | 2.27 | 0.51 | 0.65 |
+| 64 | 1.90 | 3.99 | 7.14 | 1.02 | 0.55 |
+| 128 | 4.07 | 7.04 | 7.74 | 2.05 | 0.36 |
+
+Shifts in voxels. At dz = 128, 29 of the 160 patches reached the search
+limit of 6 voxels, and the correlation is low; that row is a lower bound.
+Up to dz = 32 no patch reached the limit and the correlation stays high,
+so the noise of the raw slices does not disturb the measurement. The
+median at dz = 4 (0.13) is about what the drift of 0.03 voxels per slice
+gives, so the error of a single measurement is small.
+
+After the rod tilt is taken out, the drift over 16 slices by radius:
+
+| Radius | Around the axis (median) | Outward (median) | Size, median | Size, largest |
+|---|---|---|---|---|
+| 400 | 0.08 | 0.05 | 0.50 | 1.59 |
+| 550 | 0.14 | 0.03 | 0.35 | 1.31 |
+| 700 | −0.03 | 0.07 | 0.37 | 0.82 |
+| 850 | −0.02 | −0.15 | 0.29 | 0.99 |
+
+Along the scan the median over 16 slices is 0.39–0.49 in every one of the
+five slice positions.
+
+The section `fibres_along_z.png` (y = 700, about 370 voxels from the rod
+axis, x 950–1149, slices 800–1399; raw and mean along z) shows the same:
+the epoxy gaps between fibres run at a slant of a few degrees, by up to
+about 40 voxels over 600 slices, and the mean along z keeps them sharp.
+Chapter 14 saw no drift by eye; measured, the fibres are straight to
+within a few degrees.
+
+### 21.4 Decision (proposed and approved in review)
+
+- **The mean along z with R = 8 is the filter method for `Sample3`.** It
+  is the default of `denoiser run` already; the R = 8 "until decision
+  point D" in the README becomes final.
+- **NLM stays in the program unchanged,** tested as it is, as a second
+  method and as a check on the pocket candidates of step 4.5.
+- **Phase 5 (speed and GPU versions of NLM) is dropped.** Phase 2
+  (refactoring) covers the mean along z, the classification and the pocket
+  search; NLM is kept in its present tested form, without further work.
+- **The criterion "air pockets found with both" is replaced** by a check of
+  every candidate of step 4.5 on NLM, block by block, because the search
+  itself works on the raw data.
+
+### 21.5 Tests
+
+No program code changed in this step; `run/fibre_drift.py` and the new
+figure use only the Python standard library.

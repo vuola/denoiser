@@ -19,7 +19,7 @@ every test is kept only if it helps to answer it.
 |---|---|
 | Scan | `Sample3`: 2284 × 2284 × 2304 voxels, 2.5 µm, 16-bit unsigned little-endian `.vol` with `.vgi`, 24 GB. No further scans will come |
 | Rod | 5.19 mm diameter (radius 1038.5 voxels), fibres along the rod, the whole cross-section in view with air around it. Its axis is tilted 0.9° against z: centre (1137, 1067) in slice 250, (1164, 1077) in slice 2000. The surface comes within 28 voxels of the border of the slices |
-| Fibres | 35–40 µm, about 15 voxels across, straight along z. The scan holds over the material specification |
+| Fibres | 35–40 µm, about 15 voxels across, along z to within a few degrees: they move sideways by 0.03 voxels per slice (median; local waviness in random directions, no twist). The scan holds over the material specification |
 | Glass share | 71.4 % of the analysis region (mean along z); 67 % next to the bore hole, 70–72 % elsewhere, the same along the scan. Datasheet: over 60 % |
 | Bore hole | 0.98 mm (radius 197 voxels); axis tilted 1.2° against z, centre (1124, 1109) in slice 250 and (1159, 1122) in slice 2000, about 45 voxels from the rod axis; a damaged rim about 45 voxels wide around it. From slice 1560 upward it holds a faint body that is not air |
 | Grey levels (mean along z) | Epoxy 15 290 near the bore hole to 15 820 near the surface, glass 19 030 to 19 760, air (from the ratio k) 14 320 to 14 820. Along the scan epoxy is stable to ±40, glass drops by about 180. Epoxy lies 1.0–1.2 noise units above air, glass 4.1–4.8 above epoxy. Per cell in `run/calibration/sample3_levels.csv` |
@@ -34,8 +34,8 @@ every test is kept only if it helps to answer it.
 |---|---|
 | Noise estimate | Sigma from differences between voxels 4 apart along z (`denoiser noise`), because neighbouring voxels share noise |
 | NLM filter | Fast version (running sums), single precision by default; double precision reproduces the brute-force reference exactly and is used for checks |
-| NLM settings | Patch along z only and a search window long along z, h = 0.4 σ, summed distance, rational weight. The lengths in voxels are set anew for `Sample3` at decision point D |
-| Mean along z | Second filter method: `denoiser run --method zmean --radius R`, the whole of `Sample3` in about 4 minutes. After it, glass and epoxy are 9.6 noise units apart, epoxy and air 3.3. R = 8 (17 slices) until decision point D. It dilutes anything shorter along z than its window, so air pockets are searched in the raw data |
+| NLM | Kept unchanged as a check, not as the filter method (decision point D): patch along z only (radius 8), search window 3 × 3 × 30, h = 0.4 σ, summed distance, rational weight. Run on a block around each pocket candidate (one minute per 256 × 256 × 128); no speed or GPU work |
+| Mean along z | **The filter method** (decision point D): `denoiser run --method zmean --radius 8`, 17 slices, the whole of `Sample3` in about 4 minutes. It leaves 0.44 of the raw noise; glass and epoxy are then about 9.5 of these noise units apart, epoxy and air about 2.4. Fibres move by 0.44 voxels (median, 1.34 at most) over its column, less than the blur of the scan. It dilutes anything shorter along z than its window, so air pockets are searched in the raw data |
 | Analysis region | Leaves out the bore hole and its rim (radius below 260 voxels from the bore-hole axis), the outer 100 voxels of the rod and the slices outside 250–2000. Both axes are straight lines fitted to the outlines measured along the scan. Stored in `run/region/sample3_region.txt` (written by `run/outlines.py`), read by every later step; 4.47 × 10⁹ voxels |
 | Calibration | `denoiser calibrate`, in cells of 125 slices × rings of 100 voxels around the rod axis (112 cells). Epoxy and glass are the histogram peaks of the mean along z in each cell, noise the robust sigma of the raw scan. Air follows from them by the contrast ratio k = (glass − air) / (epoxy − air) = 4.91, measured against the bore-hole air in slices 250–1499 only (`--ratio-slices`), below the body in the bore hole. Later steps use the levels of the cell a voxel lies in |
 | Classification | `denoiser classify`: glass at or above the midpoint between the local epoxy and glass levels, air below the midpoint between air and epoxy, epoxy in between; the levels of the calibration cells interpolated between the cell centres. The whole region is classified on the mean along z; NLM was compared on four blocks and gives the same labels for 96–97 % of the voxels. The air label of a single voxel is noise (the threshold lies 1.2 filtered noise units below epoxy) and is not evidence of air |
@@ -48,13 +48,11 @@ every test is kept only if it helps to answer it.
 
 | Step | Content | Result |
 |---|---|---|
-| D | **Decision: NLM or mean along z**, from fibre drift along z and the air pockets found with both; for the classification they are equivalent (step 4.4) | The filter method kept |
-| 4.5 | **Search for air pockets** in the raw data, relative to the local epoxy level, by the criterion of section 3; candidates listed with position, size, shape, mean and significance, and checked on slice images | List of air pockets: the answer to the goal |
+| 4.5 | **Search for air pockets** in the raw data, relative to the local epoxy level, by the criterion of section 3; candidates listed with position, size, shape, mean and significance, and checked on slice images and on NLM of a block around each | List of air pockets: the answer to the goal |
 | 4.6 | **Validation** on a phantom with the levels and noise of `Sample3` and cavities of known size | Smallest pocket found reliably; false alarms |
 | 4.7 | Phase 4 report | `latex/phase4.tex`, PDF |
-| 2 | **Refactor** the methods kept into documented, unit-tested functions; cross-platform comparison | Clean code base |
+| 2 | **Refactor** the mean along z, classification and pocket search into documented, unit-tested functions; NLM kept in its present tested form; cross-platform comparison | Clean code base |
 | 3 | **Final report**: method, results, user manual | `latex/report.tex`, PDF |
-| 5 | **Speed of NLM and GPU versions**, only if D keeps NLM | Run time of `Sample3` |
 
 ## 5. Build and use
 
@@ -131,3 +129,4 @@ Nothing.
 | 4.2 | Analysis region along tilted axes, `denoiser region` (step 4.1 folded into 4.2–4.3) | [ch. 18](docs/log.md#18-step-42--analysis-region) |
 | 4.3 | Calibration per slab and ring, `denoiser calibrate`; the body in the upper bore hole | [ch. 19](docs/log.md#19-step-43--calibration) |
 | 4.4 | Classification into air, epoxy and glass, `denoiser classify`; NLM compared on four blocks | [ch. 20](docs/log.md#20-step-44--classification) |
+| D | Decision: mean along z (R = 8) is the filter method, NLM a check; phase 5 dropped; fibre drift measured | [ch. 21](docs/log.md#21-decision-point-d--nlm-or-mean-along-z) |

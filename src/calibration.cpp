@@ -100,6 +100,14 @@ int ringOf(double d, double width, int rings) {
     return std::min(rings - 1, static_cast<int>(d / width));
 }
 
+/// Sector of a voxel in direction (dx, dy) from the rod axis.
+int sectorOf(double dx, double dy, int sectors) {
+    if (sectors == 1) {
+        return 0;
+    }
+    return std::min(sectors - 1, static_cast<int>(angleAround(dx, dy) * sectors / 360.0));
+}
+
 int valueBin(float v, double bin, int bins) {
     const int b = static_cast<int>((static_cast<double>(v) - kValueFirst) / bin);
     return std::clamp(b, 0, bins - 1);
@@ -121,6 +129,11 @@ double median(std::vector<double> v) {
 }
 
 }  // namespace
+
+double angleAround(double dx, double dy) {
+    const double a = std::atan2(dy, dx) * (180.0 / 3.14159265358979323846);
+    return a < 0.0 ? a + 360.0 : (a >= 360.0 ? 0.0 : a);
+}
 
 MaterialPeaks findMaterialPeaks(const std::vector<std::int64_t>& counts, double first,
                                 const CalibrationSettings& settings) {
@@ -216,13 +229,15 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
     if (settings.slabs < 1 || !(settings.ring_width > 0.0) || settings.noise_step < 1 ||
         settings.noise_distance < 1 || !(settings.bin > 0.0) || !(settings.smooth >= 0.0) ||
         !(settings.fit_half_width > 0.0) || !(settings.min_separation > 0.0) ||
-        !(settings.max_separation > settings.min_separation) || !(settings.bore_air_radius >= 0.0)) {
+        !(settings.max_separation > settings.min_separation) || !(settings.bore_air_radius >= 0.0) ||
+        settings.sectors < 1 || settings.pool_radius < 0) {
         throw std::invalid_argument("a calibration setting is out of range");
     }
 
     const int first = region.first_slice;
     const int count = region.last_slice - first + 1;
     const int slabs = std::min(settings.slabs, count);
+    const int sectors = settings.sectors;
     const int rings = std::max(
         1, static_cast<int>(std::ceil((region.rod_radius - region.surface_band) / settings.ring_width)));
     const int value_bins = static_cast<int>(std::ceil((kValueLast - kValueFirst) / settings.bin));
@@ -234,10 +249,11 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
     for (int s = 0; s < slabs; ++s) {
         const int z0 = first + static_cast<int>(static_cast<std::int64_t>(s) * count / slabs);
         const int z1 = first + static_cast<int>(static_cast<std::int64_t>(s + 1) * count / slabs) - 1;
-        std::vector<std::vector<std::int64_t>> hist(rings, std::vector<std::int64_t>(value_bins, 0));
-        std::vector<std::vector<std::int64_t>> diff(rings, std::vector<std::int64_t>(diff_bins, 0));
-        std::vector<std::int64_t> voxels(rings, 0);
-        std::vector<std::int64_t> pairs(rings, 0);
+        const int cells = rings * sectors;
+        std::vector<std::vector<std::int64_t>> hist(cells, std::vector<std::int64_t>(value_bins, 0));
+        std::vector<std::vector<std::int64_t>> diff(cells, std::vector<std::int64_t>(diff_bins, 0));
+        std::vector<std::int64_t> voxels(cells, 0);
+        std::vector<std::int64_t> pairs(cells, 0);
         std::vector<std::int64_t> air_hist(value_bins, 0);
         std::vector<std::int64_t> air_diff(diff_bins, 0);
         std::int64_t air_voxels = 0;
@@ -259,9 +275,10 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
             const std::vector<float> slice = readRegion(filtered, Region{0, 0, z, size.width, size.height, 1});
             for (const Span& sp : spans) {
                 for (int x = sp.x_begin; x < sp.x_end; ++x) {
-                    const int ring = ringOf(std::hypot(x - rx, sp.y - ry), settings.ring_width, rings);
-                    ++hist[ring][valueBin(slice[sp.y * w + x], settings.bin, value_bins)];
-                    ++voxels[ring];
+                    const int cell = ringOf(std::hypot(x - rx, sp.y - ry), settings.ring_width, rings) * sectors +
+                                     sectorOf(x - rx, sp.y - ry, sectors);
+                    ++hist[cell][valueBin(slice[sp.y * w + x], settings.bin, value_bins)];
+                    ++voxels[cell];
                 }
             }
             for (int y = ay0; y <= ay1; ++y) {
@@ -279,10 +296,12 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
                     readRegion(raw, Region{0, 0, z + settings.noise_distance, size.width, size.height, 1});
                 for (const Span& sp : spans) {
                     for (int x = sp.x_begin; x < sp.x_end; ++x) {
-                        const int ring = ringOf(std::hypot(x - rx, sp.y - ry), settings.ring_width, rings);
+                        const int cell =
+                            ringOf(std::hypot(x - rx, sp.y - ry), settings.ring_width, rings) * sectors +
+                            sectorOf(x - rx, sp.y - ry, sectors);
                         const std::size_t i = sp.y * w + x;
-                        ++diff[ring][differenceBin(b[i] - a[i], settings.bin, diff_bins)];
-                        ++pairs[ring];
+                        ++diff[cell][differenceBin(b[i] - a[i], settings.bin, diff_bins)];
+                        ++pairs[cell];
                     }
                 }
                 for (int y = ay0; y <= ay1; ++y) {
@@ -296,21 +315,96 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
             }
         }
 
-        for (int r = 0; r < rings; ++r) {
-            if (voxels[r] < settings.min_voxels) {
-                continue;
+        // Second pass: epoxy from the resin pools, voxels with no glass near them.
+        std::vector<MaterialPeaks> all(cells);
+        for (int i = 0; i < cells; ++i) {
+            all[i] = findMaterialPeaks(hist[i], kValueFirst, settings);
+        }
+        std::vector<std::vector<std::int64_t>> pool_hist(cells, std::vector<std::int64_t>(value_bins, 0));
+        std::vector<std::int64_t> pool_voxels(cells, 0);
+        if (settings.pool_radius > 0) {
+            std::vector<double> glass_limit(cells, kNaN);
+            for (int i = 0; i < cells; ++i) {
+                if (all[i].epoxy_found && all[i].glass_found) {
+                    glass_limit[i] = 0.5 * (all[i].epoxy + all[i].glass);
+                }
             }
-            LevelCell cell;
-            cell.first_slice = z0;
-            cell.last_slice = z1;
-            cell.r_inner = r * settings.ring_width;
-            cell.r_outer = std::min((r + 1) * settings.ring_width, region.rod_radius - region.surface_band);
-            cell.voxels = voxels[r];
-            cell.peaks = findMaterialPeaks(hist[r], kValueFirst, settings);
-            cell.noise = sigmaFromDifferences(diff[r], -kDifferenceLimit, settings.bin);
-            cell.noise_pairs = pairs[r];
-            cell.air = kNaN;
-            result.cells.push_back(cell);
+            const int pr = settings.pool_radius;
+            const int hgt = size.height;
+            std::vector<float> row_max(w * hgt), win_max(w * hgt);
+            for (int z = z0; z <= z1; ++z) {
+                const std::vector<Span> spans = analysisRegionSpans(region, size, z);
+                const double rx = region.rod.x0 + region.rod.dx * z;
+                const double ry = region.rod.y0 + region.rod.dy * z;
+                const std::vector<float> slice = readRegion(filtered, Region{0, 0, z, size.width, size.height, 1});
+#pragma omp parallel for schedule(static)
+                for (int y = 0; y < hgt; ++y) {
+                    for (int x = 0; x < size.width; ++x) {
+                        float m = slice[y * w + x];
+                        for (int k = std::max(0, x - pr); k <= std::min(size.width - 1, x + pr); ++k) {
+                            m = std::max(m, slice[y * w + k]);
+                        }
+                        row_max[y * w + x] = m;
+                    }
+                }
+#pragma omp parallel for schedule(static)
+                for (int y = 0; y < hgt; ++y) {
+                    for (int x = 0; x < size.width; ++x) {
+                        float m = row_max[y * w + x];
+                        for (int k = std::max(0, y - pr); k <= std::min(hgt - 1, y + pr); ++k) {
+                            m = std::max(m, row_max[k * w + x]);
+                        }
+                        win_max[y * w + x] = m;
+                    }
+                }
+                for (const Span& sp : spans) {
+                    for (int x = sp.x_begin; x < sp.x_end; ++x) {
+                        const int cell = ringOf(std::hypot(x - rx, sp.y - ry), settings.ring_width, rings) * sectors +
+                                         sectorOf(x - rx, sp.y - ry, sectors);
+                        const std::size_t i = sp.y * w + x;
+                        if (win_max[i] < glass_limit[cell]) {
+                            ++pool_hist[cell][valueBin(slice[i], settings.bin, value_bins)];
+                            ++pool_voxels[cell];
+                        }
+                    }
+                }
+            }
+        }
+        // The epoxy level of a cell: the highest peak of its pool histogram.
+        const auto poolEpoxy = [&](const std::vector<std::int64_t>& h, std::int64_t n, double& epoxy) {
+            if (n < settings.min_pool_voxels) {
+                return false;
+            }
+            const MaterialPeaks p = findMaterialPeaks(h, kValueFirst, settings);  // its highest peak is epoxy
+            epoxy = p.glass;
+            return p.glass_found;
+        };
+
+        for (int r = 0; r < rings; ++r) {
+            for (int a = 0; a < sectors; ++a) {
+                const int i = r * sectors + a;
+                if (voxels[i] < settings.min_voxels) {
+                    continue;
+                }
+                LevelCell cell;
+                cell.first_slice = z0;
+                cell.last_slice = z1;
+                cell.r_inner = r * settings.ring_width;
+                cell.r_outer = std::min((r + 1) * settings.ring_width, region.rod_radius - region.surface_band);
+                cell.a_inner = 360.0 * a / sectors;
+                cell.a_outer = 360.0 * (a + 1) / sectors;
+                cell.voxels = voxels[i];
+                cell.peaks = all[i];
+                cell.epoxy_all = all[i].epoxy_found ? all[i].epoxy : kNaN;
+                cell.pool_voxels = pool_voxels[i];
+                if (settings.pool_radius > 0) {
+                    cell.peaks.epoxy_found = poolEpoxy(pool_hist[i], pool_voxels[i], cell.peaks.epoxy);
+                }
+                cell.noise = sigmaFromDifferences(diff[i], -kDifferenceLimit, settings.bin);
+                cell.noise_pairs = pairs[i];
+                cell.air = kNaN;
+                result.cells.push_back(cell);
+            }
         }
         BoreAir air;
         air.first_slice = z0;
@@ -321,14 +415,32 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
         air.noise = sigmaFromDifferences(air_diff, -kDifferenceLimit, settings.bin);
         result.bore.push_back(air);
 
-        // k from the bore-hole air and the cell of this slab nearest to it.
+        // k from the bore-hole air and the ring of this slab nearest to it,
+        // all sectors together.
         double k = kNaN;
-        for (const LevelCell& c : result.cells) {
-            if (c.first_slice == z0 && c.peaks.epoxy_found && c.peaks.glass_found && !std::isnan(air.peak) &&
-                c.peaks.epoxy > air.peak) {
-                k = (c.peaks.glass - air.peak) / (c.peaks.epoxy - air.peak);
-                break;
+        for (int r = 0; r < rings && std::isnan(k); ++r) {
+            std::vector<std::int64_t> ring_hist(value_bins, 0), ring_pool(value_bins, 0);
+            std::int64_t ring_voxels = 0, ring_pool_voxels = 0;
+            for (int a = 0; a < sectors; ++a) {
+                const int i = r * sectors + a;
+                ring_voxels += voxels[i];
+                ring_pool_voxels += pool_voxels[i];
+                for (int b = 0; b < value_bins; ++b) {
+                    ring_hist[b] += hist[i][b];
+                    ring_pool[b] += pool_hist[i][b];
+                }
             }
+            if (ring_voxels < settings.min_voxels) {
+                continue;
+            }
+            MaterialPeaks p = findMaterialPeaks(ring_hist, kValueFirst, settings);
+            if (settings.pool_radius > 0) {
+                p.epoxy_found = poolEpoxy(ring_pool, ring_pool_voxels, p.epoxy);
+            }
+            if (p.epoxy_found && p.glass_found && !std::isnan(air.peak) && p.epoxy > air.peak) {
+                k = (p.glass - air.peak) / (p.epoxy - air.peak);
+            }
+            break;
         }
         result.slab_ratio.push_back(k);
     }
@@ -357,10 +469,11 @@ std::string calibrationCsv(const Calibration& c) {
             out << v;
         }
     };
-    out << "kind,first_slice,last_slice,r_inner,r_outer,voxels,epoxy,glass,air,noise,noise_pairs,ratio\n";
+    out << "kind,first_slice,last_slice,r_inner,r_outer,a_inner,a_outer,voxels,epoxy,glass,air,noise,noise_pairs,"
+           "epoxy_all,pool_voxels,ratio\n";
     for (const LevelCell& cell : c.cells) {
         out << "cell," << cell.first_slice << "," << cell.last_slice << "," << cell.r_inner << ","
-            << cell.r_outer << "," << cell.voxels << ",";
+            << cell.r_outer << "," << cell.a_inner << "," << cell.a_outer << "," << cell.voxels << ",";
         number(cell.peaks.epoxy_found ? cell.peaks.epoxy : kNaN);
         out << ",";
         number(cell.peaks.glass_found ? cell.peaks.glass : kNaN);
@@ -368,17 +481,19 @@ std::string calibrationCsv(const Calibration& c) {
         number(cell.air);
         out << ",";
         number(cell.noise);
-        out << "," << cell.noise_pairs << "," << std::setprecision(4);
+        out << "," << cell.noise_pairs << ",";
+        number(cell.epoxy_all);
+        out << "," << cell.pool_voxels << "," << std::setprecision(4);
         number(c.ratio);
         out << std::setprecision(1) << "\n";
     }
     for (std::size_t s = 0; s < c.bore.size(); ++s) {
         const BoreAir& a = c.bore[s];
-        out << "bore_air," << a.first_slice << "," << a.last_slice << ",0,,"<< a.voxels << ",,,";
+        out << "bore_air," << a.first_slice << "," << a.last_slice << ",0,,,," << a.voxels << ",,,";
         number(a.peak);
         out << ",";
         number(a.noise);
-        out << ",," << std::setprecision(4);
+        out << ",,,," << std::setprecision(4);
         number(s < c.slab_ratio.size() ? c.slab_ratio[s] : kNaN);
         out << std::setprecision(1) << "\n";
     }

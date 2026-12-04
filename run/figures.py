@@ -84,6 +84,18 @@ FIGURES = {
                             (LABELS, "z", 664, (542, 1040, 150, 150), 1, 2),
                             ("data/filtered/nlm_b2", "z", 64, (100, 100, 150, 150), 1, 2),
                             ("data/labels/nlm_b2_labels.vol", "z", 64, (100, 100, 150, 150), 1, 2)],
+    # Step 4.5: the largest pocket candidate (12,721 voxels, centre x 265,
+    # y 1090, slice 1127): raw and mean along z in slice 1127, and a section
+    # at y = 1090 over slices 1007-1246.
+    "pocket_largest_slice": [(RAW, "z", 1127, (185, 1010, 160, 160), 1, 2),
+                             (ZMEAN, "z", 1127, (185, 1010, 160, 160), 1, 2)],
+    "pocket_largest_section": [(RAW, "y", 1090, (185, 1007, 160, 240), 1, 2),
+                               (ZMEAN, "y", 1090, (185, 1007, 160, 240), 1, 2)],
+    # Step 4.5: a candidate of 2,798 voxels (x 543, y 1113, slice 659) in NLM
+    # block b2: raw, mean along z and NLM.
+    "pocket_nlm": [(RAW, "z", 659, (493, 1063, 100, 100), 1, 3),
+                   (ZMEAN, "z", 659, (493, 1063, 100, 100), 1, 3),
+                   ("data/filtered/nlm_b2", "z", 59, (51, 123, 100, 100), 1, 3)],
 }
 
 

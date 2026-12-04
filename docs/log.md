@@ -30,6 +30,7 @@ in [README.md](../README.md).**
 | 19 | Step 4.3: calibration | Done, committed |
 | 20 | Step 4.4: classification | Done, committed |
 | 21 | Decision point D: NLM or mean along z | Done, committed |
+| 22 | Step 4.5: search for air pockets | Done, committed |
 
 ---
 
@@ -3885,3 +3886,267 @@ within a few degrees.
 
 No program code changed in this step; `run/fibre_drift.py` and the new
 figure use only the Python standard library.
+
+## 22. Step 4.5 — Search for air pockets
+
+Status: **done, committed.**
+
+The pocket search looks for regions of the raw scan that are darker than
+the local epoxy level, by the criterion of the README (section 3). A dark
+region in the rod can have other causes than air: resin of lower density,
+fine porosity below the resolution, or artefacts of the reconstruction.
+The larger such a region is, the more likely it is to be air. The results
+are therefore given in parallel for a series of volume limits, from every
+candidate to those of 64 000 voxels and more, so that the answer can be
+read at the limit the reader trusts.
+
+On the way the calibration of step 4.3 had to be refined twice: the levels
+now also depend on the angle around the rod axis (8 sectors), and the
+epoxy level is taken from the resin pools only. Both changes were forced
+by false pockets and are part of this step's review.
+
+### 22.1 Main results
+
+1. **3 969 candidates, none larger than 12 721 voxels (0.20 nl, an
+   equivalent sphere of 72 µm).** They hold 456 ppm of the analysis region
+   in all, and 29 ppm counting only those of 2 000 voxels and more.
+
+   | Volume limit (voxels) | Equivalent diameter (µm) | Candidates | Near the region border | Voxels | Volume (mm³) | Share of region (ppm) |
+   |---|---|---|---|---|---|---|
+   | 1 (all) | 3.1 | 3 969 | 161 | 2 038 816 | 0.0319 | 456 |
+   | 500 | 24.6 | 1 326 | 47 | 1 181 577 | 0.0185 | 264 |
+   | 1 000 | 31.0 | 337 | 16 | 514 224 | 0.0080 | 115 |
+   | 2 000 | 39.1 | 45 | 3 | 128 728 | 0.0020 | 29 |
+   | 4 000 | 49.2 | 4 | 1 | 25 520 | 0.0004 | 5.7 |
+   | 8 000 | 62.0 | 1 | 0 | 12 721 | 0.0002 | 2.8 |
+   | 16 000 | 78.2 | 0 | 0 | 0 | 0 | 0 |
+   | 32 000 | 98.5 | 0 | 0 | 0 | 0 | 0 |
+   | 64 000 | 124.1 | 0 | 0 | 0 | 0 | 0 |
+
+   The table is `run/pockets/sample3_pockets.csv.summary.csv`; the list of
+   all candidates with position, extent, volume, mean and significance is
+   `run/pockets/sample3_pockets.csv`.
+2. **The candidates are the cores of large resin pools,** not sharp-edged
+   bubbles. Every one of the largest looked at (sections 22.6–22.7) is the
+   middle of a resin pool between fibres, darker than the epoxy around the
+   fibres, with a soft edge. The largest runs 159 slices (0.4 mm) along the
+   fibres. NLM shows the same in the block that holds a candidate of 2 798
+   voxels.
+3. **These cores are darker than epoxy, but not as dark as air.** In the
+   mean along z the core of the largest candidate lies 170–570 counts below
+   the local epoxy level, 20–70 % of the way from epoxy to air, varying
+   along z. Across all pools the value is flat from 3 voxels away from the
+   nearest fibre outward and drops only in the cores of the largest pools
+   (section 22.5). This fits lower-density resin or fine porosity in
+   resin-rich regions better than a gas bubble, which would reach the air
+   level across its core.
+4. **No candidate is a clear air bubble of 50 µm or more.** Four
+   candidates exceed 4 000 voxels (49 µm), one exceeds 8 000 (62 µm), none
+   16 000 (78 µm). If the reader accepts only regions of 16 000 voxels and
+   more as air, the scan has none.
+5. **The candidates are spread evenly** along the scan (512–622 per 250
+   slices, no excess near the ends) and around the axis (415–584 per 45°
+   sector). They become more frequent towards the surface: 34 in ring
+   200–300, 1 082 in ring 800–900, which is more than the area grows.
+6. **Noise alone gives no candidates.** A seed needs a 7³ mean 6 noise
+   units below epoxy; with 4.5 × 10⁹ positions noise alone would give a
+   few seeds at most, against 173 981 seed voxels found.
+7. **The calibration changed** (section 22.4): epoxy is now 170–290 counts
+   lower than in step 4.3, so epoxy minus air shrinks from 900–1 010 to
+   790–850 counts, and the ratio k rises from 4.91 to 5.96. The glass share
+   of step 4.4 changes accordingly (section 22.8).
+8. **Run time:** 164 s for the whole region (raw scan, one pass).
+
+### 22.2 What was added
+
+| File | Purpose |
+|---|---|
+| `include/pocket_search.hpp`, `src/pocket_search.cpp` | The pocket search: seeds, extent, connected pockets, their measures, the summary at volume limits, both as CSV |
+| `src/main.cpp` | Command `denoiser pockets <raw> --levels CSV --region FILE --out CSV [--sigmas S] [--noise-factor F] [--volume-limits V1,V2,...]`; writes the list, `<out>.summary.csv` and `<out>.record.txt`. `denoiser calibrate --sectors N` |
+| `include/calibration.hpp`, `src/calibration.cpp` | Cells in sectors around the axis; epoxy from the resin pools; `min_separation` 3 000; new columns `a_inner`, `a_outer`, `epoxy_all`, `pool_voxels` |
+| `include/classification.hpp`, `src/classification.cpp` | Levels with noise; interpolation in z, radius and angle (periodic); missing cells filled from the nearest ring of the same slab and sector |
+| `tests/test_pocket_search.cpp` | 1 test case: a synthetic volume with three pockets, a spot too small and a region too faint |
+| `tests/test_calibration.cpp`, `tests/test_classification.cpp` | Resin pools, sectors, noise, the filling of missing cells |
+| `run/pockets/sample3_pockets.csv`, `.summary.csv`, `.record.txt` | The candidates and the summary at volume limits |
+| `run/calibration/sample3_levels.csv`, `run/classification/sample3_zmean.csv`, with records | Run again with the new calibration |
+| `run/figures.py`, `latex/figures/pocket_*.png` | Three figures (sections 22.6–22.7) |
+
+The program version is now 4.5.0.
+
+### 22.3 Method
+
+- **Seeds.** A voxel is a seed if the mean of the raw values in the 7 × 7 ×
+  7 cube around it lies at least 6 noise units below the local epoxy
+  level. The noise of such a mean is not the cell noise / √343, because
+  neighbouring voxels share noise (45 % along z, chapter 11). It was
+  measured in the bore-hole air after removing the slow trend: the cube
+  means of edge 1, 3, 5, 7, 9 and 11 have noise 764, 340, 183, 129, 98 and
+  82 counts, so for edge 7 it is 0.155 of the noise of one voxel (√343
+  would give 0.054). With the cell noise of 820–910 a seed lies 760–850
+  counts below epoxy, about at the air level: the core of a seed must be
+  nearly all air over 7 voxels (17.5 µm).
+- **Extent.** Around each seed, within its 7³ cube, every voxel whose 3³
+  mean lies below the midpoint between air and epoxy joins the pocket.
+  The seeds themselves always join.
+- **Pockets.** Voxels of the extent are joined into 26-connected
+  components, slice by slice with union-find, streaming through the scan
+  with 8 slices in memory. A pocket must hold at least one seed.
+- **Levels.** Epoxy, air and noise come from the calibration table,
+  interpolated in z, radius and angle (chapter 19, section 22.4).
+- **Per pocket:** volume, centroid, radius from the rod axis, extents,
+  number of seeds, mean raw value, local epoxy and air, air_fraction =
+  (epoxy − mean) / (epoxy − air), significance (the deepest seed in noise
+  units of the 7³ mean) and near_border (a seed within 3√3 voxels of the
+  border of the analysis region, so that part of the pocket may lie
+  outside).
+- **Summary at volume limits** 500, 1 000, 2 000, 4 000, 8 000, 16 000,
+  32 000 and 64 000 voxels (and all), each with the diameter of a sphere
+  of that volume. The limits are a setting (`--volume-limits`).
+- **The mean and air_fraction are biased low.** The extent takes the
+  voxels whose neighbourhood happens to be dark, so the mean of the raw
+  values over a pocket lies several hundred counts below the true value of
+  the region, and air_fraction comes out at 1.1–2.2. They rank candidates
+  but are not a measured air content; section 22.6 gives the unbiased
+  values for the largest candidate, measured on the mean along z.
+
+### 22.4 Two changes to the calibration
+
+**Sectors around the axis.** The first run, with the levels of step 4.3
+(slabs × rings), gave 12 759 candidates, the largest clustered at
+225–315° (the top of the slice images, where the rod comes nearest the
+edge of the field of view). The levels drift around the axis: in the
+outer ring epoxy is 15 430 at 225° and 16 150 at 90°, and glass shifts
+with it. `denoiser calibrate --sectors 8` splits every ring into 8
+sectors of 45° (881 cells), and the levels are interpolated around the
+axis as well (periodically). Sectors without enough voxels or without
+levels take those of the nearest ring of the same slab and sector. With
+sectors, two cells of the outer ring at 45° showed a false epoxy peak
+(17 400–18 300) on the flank of glass; raising the least separation of
+the epoxy and glass peaks from 1 500 to 3 000 counts removes them. In
+`Sample3` glass lies 3 310–4 080 above epoxy in every cell; the false
+peaks lay 1 600–2 540 below glass.
+
+**Epoxy from the resin pools.** With 8 sectors the search gave 14 560
+candidates, the largest at 45–90° and radius 800–920; in the images they
+were ordinary resin pools. The epoxy level was too high: where fibres are
+packed densely nearly every epoxy voxel touches a fibre, and the blur of
+the scan lifts it. The epoxy peak of all voxels lay 160–290 counts (by
+ring, median) above that of the resin away from fibres. The calibration
+now takes epoxy from the *resin pools* only: voxels of the mean along z
+whose 5 × 5 neighbourhood in the slice holds no value above the midpoint
+between the epoxy and glass peaks of all voxels of the cell
+(`pool_radius` 2). 5–9 % of the voxels of a cell are pool voxels; a cell
+with fewer than 20 000 has no epoxy level and takes that of the nearest
+ring (11 of 881 cells). The epoxy of all voxels stays in the table as
+`epoxy_all`. Glass and the ratio k are measured as before; k uses the new
+epoxy.
+
+| Ring | Epoxy (pools) | Epoxy (all voxels) | Glass | Air | Epoxy − air | Noise |
+|---|---|---|---|---|---|---|
+| 200–300 | 15 115 | 15 287 | 19 019 | 14 326 | 787 | 898 |
+| 300–400 | 15 197 | 15 396 | 19 123 | 14 411 | 788 | 906 |
+| 400–500 | 15 253 | 15 498 | 19 167 | 14 466 | 789 | 908 |
+| 500–600 | 15 290 | 15 524 | 19 215 | 14 502 | 791 | 902 |
+| 600–700 | 15 319 | 15 600 | 19 294 | 14 526 | 799 | 889 |
+| 700–800 | 15 389 | 15 653 | 19 406 | 14 576 | 812 | 868 |
+| 800–900 | 15 485 | 15 767 | 19 588 | 14 660 | 831 | 842 |
+| 900–938 | 15 593 | 15 862 | 19 795 | 14 737 | 849 | 819 |
+
+Medians over slabs and sectors. Air near the bore hole (14 326) matches
+the bore-hole air (14 273–14 425 in slices 250–1 624), as the ratio k
+requires. Pool epoxy brought the candidates down from 14 560 to 3 969.
+
+### 22.5 Is the pool epoxy level right?
+
+If the blur of the fibres still lifted the pool voxels, the epoxy level
+would be too high and the cores of large pools would only look dark
+against it. `dist_profile` (a check, not kept) took 200 × 200 crops of
+the mean along z around two candidates and averaged the value by the
+distance to the nearest glass voxel:
+
+| Distance to glass (voxels) | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12+ |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Slice 1127, r 886 (pool epoxy 15 521) | 15 570 | 15 501 | 15 535 | 15 519 | 15 547 | 15 457 | 15 524 | 15 488 | 15 383 | 15 339 | 15 532 |
+| Slice 1290, r 829 (pool epoxy 15 333) | 15 472 | 15 315 | 15 317 | 15 283 | 15 263 | 15 173 | 15 204 | 15 137 | 15 032 | 15 007 | 14 649 |
+
+From 3 voxels out the value equals the pool epoxy level to within the
+noise; the blur of the fibres does not reach further. In the second crop
+the value falls in the cores of the largest pool, 300–700 counts below
+epoxy at 10 voxels and more from glass. So the level is right for the
+resin as a whole, and the dark cores are a property of a few large pools.
+
+### 22.6 The largest candidate
+
+12 721 voxels at x 265, y 1090, slices 1047–1205 (centre 1127), radius 886
+from the rod axis; 25 × 37 voxels across and 159 slices long. The mean
+along z in a 7 × 7 × 20 box at its centre: 14 955 (slices 1060–1079),
+15 089, 15 351 and 15 321 (slices 1180–1199), against epoxy 15 521 and
+air 14 684: 20–70 % of the way to air.
+
+![The largest candidate, slice 1127](../latex/figures/pocket_largest_slice.png)
+
+*`pocket_largest_slice.png`: slice 1127 around the largest candidate,
+160 × 160 voxels, raw and mean along z. It is the dark resin pool in the
+middle; a small darker spot lies at its centre.*
+
+![The largest candidate along z](../latex/figures/pocket_largest_section.png)
+
+*`pocket_largest_section.png`: the section y = 1090 through it, slices
+1007–1246. The pool runs along the fibres; a thin darker streak crosses
+it in its lower half.*
+
+### 22.7 Check on NLM
+
+Of the NLM blocks of step 4.4, b2 holds a candidate of 2 798 voxels
+(x 543, y 1113, slice 659), and b1–b4 hold 14 smaller ones of 300–1 200
+voxels. On NLM they look the same: resin pools with a darker core and no
+sharp edge.
+
+![A candidate on NLM](../latex/figures/pocket_nlm.png)
+
+*`pocket_nlm.png`: slice 659, 100 × 100 voxels around the candidate of
+2 798 voxels: raw, mean along z and NLM.*
+
+### 22.8 Effect on steps 4.3 and 4.4
+
+- **Calibration (4.3):** epoxy 170–290 counts lower; k 5.96 (was 4.91);
+  epoxy lies 0.87–1.04 raw noise units above air (was 0.97–1.26); glass
+  4.3–5.1 above epoxy.
+- **Classification (4.4):** glass share 72.6 % of the analysis region
+  (was 71.4 %), epoxy 24.7 % (24.4 %), air 2.7 % (4.2 %). The glass
+  threshold lies halfway between epoxy and glass and moves down with
+  epoxy, so fibre edges gain about one point. By ring 67.8 % next to the
+  bore hole and 70.6–73.4 % from radius 300 outward; by slab 72.5–72.9 %.
+  The datasheet asks for more than 60 %. Run again with the label volume
+  in 283 s; `run/classification/sample3_zmean.csv` now has a row per
+  slab, ring and sector. The NLM block tables of step 4.4 were not run
+  again; both methods were compared with the same levels, and new levels
+  move both alike.
+
+### 22.9 Decisions, approved in review
+
+- **Calibration in 8 sectors around the axis** (`--sectors 8`) and a least
+  separation of epoxy and glass of 3 000 counts.
+- **Epoxy from the resin pools** (`pool_radius` 2, at least 20 000 pool
+  voxels per cell).
+- **Seed criterion:** 7³ mean at least 6 noise units below epoxy, the
+  noise of the mean 0.155 of the voxel noise.
+- **Results at volume limits** 500 to 64 000 voxels (25–124 µm equivalent
+  diameter), as in section 22.1, reported side by side; the reader picks
+  the limit.
+- **For step 4.6:** the validation phantom gets resin pools with darker
+  cores as well as cavities of known size, so that the volume at which a
+  real bubble can be told from a dark pool is measured, not assumed; and
+  the air content of a candidate is measured without the selection bias
+  (on the mean along z, or on voxels not used to select it).
+
+### 22.10 Tests
+
+69 test cases, 3 524 checks, pass on both machines, and with the address
+and undefined-behaviour checks on the second machine. New: the pocket
+search on a synthetic volume (three pockets found with their volume,
+seeds and border flag; a spot of 4³ and a region 40 % of the way to air not
+found; the summary rows). The calibration test now has resin pools of 6 ×
+6 voxels with brighter rims, and checks that epoxy comes from the pools,
+that `epoxy_all` lies higher, and that a run without pools falls back to
+all voxels.

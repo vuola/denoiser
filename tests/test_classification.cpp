@@ -33,13 +33,14 @@ const char* kTable =
     "cell,0,9,0.0,10.0,500,200.0,400.0,100.0,50.0,10,3.0\r\n"
     "cell,0,9,10.0,20.0,900,300.0,500.0,200.0,50.0,10,3.0\n"
     "cell,10,19,0.0,10.0,500,1200.0,1400.0,1100.0,50.0,10,3.0\n"
-    "cell,10,19,10.0,20.0,900,1300.0,1500.0,1200.0,50.0,10,3.0\n"
+    "cell,10,19,10.0,20.0,900,1300.0,1500.0,1200.0,70.0,10,3.0\n"
     "bore_air,0,9,0,,100,,,90.0,40.0,,3.0\n";
 
-void checkLevels(const Levels& l, double air, double epoxy, double glass) {
+void checkLevels(const Levels& l, double air, double epoxy, double glass, double noise = 50.0) {
     CHECK(l.air == doctest::Approx(air));
     CHECK(l.epoxy == doctest::Approx(epoxy));
     CHECK(l.glass == doctest::Approx(glass));
+    CHECK(l.noise == doctest::Approx(noise));
 }
 
 }  // namespace
@@ -52,25 +53,60 @@ TEST_CASE("Local levels: read from the calibration table, interpolated between c
     const LocalLevels levels(cells);
     // At the cell centres (slices 4.5 and 14.5, radii 5 and 15) the cells' own levels.
     checkLevels(levels.at(4.5, 5.0), 100, 200, 400);
-    checkLevels(levels.at(14.5, 15.0), 1200, 1300, 1500);
+    checkLevels(levels.at(14.5, 15.0), 1200, 1300, 1500, 70.0);
     // Halfway between all four centres: their mean.
-    checkLevels(levels.at(9.5, 10.0), 650, 750, 950);
+    checkLevels(levels.at(9.5, 10.0), 650, 750, 950, 55.0);
     // Beyond the outermost centres the levels are held.
     checkLevels(levels.at(-5.0, 100.0), 200, 300, 500);
+    checkLevels(levels.at(30.0, 100.0), 1200, 1300, 1500, 70.0);
     checkLevels(levels.at(30.0, 0.0), 1100, 1200, 1400);
 
-    // A missing cell, a missing level, a header without the levels.
+    // A missing cell or one without levels takes those of the nearest ring;
+    // a slab without any levels, two cells in one place and a header without
+    // the levels are refused.
     std::vector<denoiser::LevelCell> three(cells.begin(), cells.begin() + 3);
-    CHECK_THROWS_AS(LocalLevels{three}, std::invalid_argument);
+    checkLevels(LocalLevels{three}.at(14.5, 15.0), 1100, 1200, 1400);
     std::vector<denoiser::LevelCell> missing = cells;
+    missing[0].peaks.epoxy_found = false;
+    checkLevels(LocalLevels{missing}.at(4.5, 5.0), 200, 300, 500);
     missing[1].peaks.epoxy_found = false;
     CHECK_THROWS_AS(LocalLevels{missing}, std::invalid_argument);
+    std::vector<denoiser::LevelCell> twice = cells;
+    twice.push_back(cells[0]);
+    CHECK_THROWS_AS(LocalLevels{twice}, std::invalid_argument);
     CHECK_THROWS_AS(denoiser::parseLevelCells("kind,first_slice\ncell,0\n", "t"), std::invalid_argument);
     CHECK_THROWS_AS(denoiser::parseLevelCells(
-                        "kind,first_slice,last_slice,r_inner,r_outer,voxels,epoxy,glass,air\n"
-                        "cell,0,9,0,10,5,x,400,100\n",
+                        "kind,first_slice,last_slice,r_inner,r_outer,voxels,epoxy,glass,air,noise\n"
+                        "cell,0,9,0,10,5,x,400,100,50\n",
                         "t"),
                     std::invalid_argument);
+
+    // Sectors around the axis: two of 180 degrees, centres at 90 and 270;
+    // between them the levels are interpolated all the way round.
+    std::vector<denoiser::LevelCell> halves;
+    for (const double a : {0.0, 180.0}) {
+        denoiser::LevelCell c = cells[0];
+        c.a_inner = a;
+        c.a_outer = a + 180.0;
+        c.peaks.epoxy = a == 0.0 ? 200.0 : 600.0;
+        halves.push_back(c);
+    }
+    const LocalLevels round(halves);
+    CHECK(round.at(4.5, 5.0, 90.0).epoxy == doctest::Approx(200.0));
+    CHECK(round.at(4.5, 5.0, 270.0).epoxy == doctest::Approx(600.0));
+    CHECK(round.at(4.5, 5.0, 135.0).epoxy == doctest::Approx(300.0));
+    CHECK(round.at(4.5, 5.0, 0.0).epoxy == doctest::Approx(400.0));
+    CHECK(round.at(4.5, 5.0, 315.0).epoxy == doctest::Approx(500.0));
+    CHECK(round.at(4.5, 5.0, 45.0).epoxy == doctest::Approx(300.0));
+    CHECK(round.sectorIndex(179.9) == 0);
+    CHECK(round.sectorIndex(180.0) == 1);
+    CHECK(denoiser::angleAround(0.0, -1.0) == doctest::Approx(270.0));
+    const std::vector<denoiser::LevelCell> read_back = denoiser::parseLevelCells(
+        "kind,first_slice,last_slice,r_inner,r_outer,a_inner,a_outer,voxels,epoxy,glass,air,noise\n"
+        "cell,0,9,0,10,180,360,5,200,400,100,50\n",
+        "t");
+    CHECK(read_back[0].a_inner == 180.0);
+    CHECK(read_back[0].a_outer == 360.0);
 
     // The thresholds lie halfway between the levels.
     const Levels l{100.0, 200.0, 400.0};
@@ -186,7 +222,8 @@ TEST_CASE("classify: counts per cell and the label volume, for a whole scan and 
     }
 
     const std::string csv = denoiser::classificationCsv(denoiser::classify(scan, whole, region, cells, ""));
-    CHECK(csv.rfind("kind,first_slice,last_slice,r_inner,r_outer,voxels,air,epoxy,glass,glass_share,air_share\n",
+    CHECK(csv.rfind("kind,first_slice,last_slice,r_inner,r_outer,a_inner,a_outer,voxels,air,epoxy,glass,"
+                    "glass_share,air_share\n",
                     0) == 0);
-    CHECK(csv.find("\ntotal,,,,,") != std::string::npos);
+    CHECK(csv.find("\ntotal,,,,,,,") != std::string::npos);
 }

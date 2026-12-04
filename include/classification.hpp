@@ -10,10 +10,11 @@
 /// calibration (calibration.hpp): it is glass above the midpoint between
 /// epoxy and glass, air below the midpoint between air and epoxy, epoxy in
 /// between. The levels are known per cell (slab of slices times ring around
-/// the rod axis); between the centres of the cells they are interpolated
-/// linearly in z and in the distance to the rod axis, and beyond the
-/// outermost centres they are held, so that the thresholds have no steps at
-/// the borders of the cells.
+/// the rod axis times sector of angle around it); between the centres of the
+/// cells they are interpolated linearly in z, in the distance to the rod
+/// axis and in the angle around it (all the way round), and beyond the
+/// outermost centres in z and radius they are held, so that the thresholds
+/// have no steps at the borders of the cells.
 ///
 /// The filtered scan may be a box cut out of the scan grid (an NLM run on a
 /// part of the scan): its origin then gives where its first voxel lies in
@@ -40,16 +41,17 @@ enum class Label : std::uint8_t {
     kGlass = 3,
 };
 
-/// Air, epoxy and glass levels at one place, stored units.
+/// Air, epoxy and glass levels and the raw noise at one place, stored units.
 struct Levels {
     double air = 0.0;
     double epoxy = 0.0;
     double glass = 0.0;
+    double noise = 0.0;  ///< sigma of a single raw voxel (calibration, z differences)
 };
 
 /// Reads the cells (lines of kind "cell") of a calibration table written
-/// by calibrationCsv(). Only slices, radii, voxels and the three levels are
-/// read.
+/// by calibrationCsv(). Only slices, radii, angles, voxels, the three levels
+/// and the noise are read; a table without angles has one sector, 0-360.
 /// @param text  the table
 /// @param name  name used in error messages
 /// @throws std::invalid_argument if the header or a line cannot be read
@@ -62,28 +64,48 @@ std::vector<LevelCell> readLevelCells(const std::string& path);
 /// The levels of a calibration as a smooth function of slice and radius.
 class LocalLevels {
 public:
-    /// @param cells  a full grid of slabs times rings, as calibrate() makes
-    ///               it; every cell must have all three levels
-    /// @throws std::invalid_argument if the cells are not a full grid or a
-    ///         level is missing
+    /// @param cells  the cells of a grid of slabs times rings times sectors,
+    ///               as calibrate() makes it. A cell that is missing or has
+    ///               no levels (too few voxels, as next to the bore hole)
+    ///               takes the levels of the nearest ring of the same slab
+    ///               and sector that has them, the outer one on a tie. The
+    ///               noise is interpolated as well
+    /// @throws std::invalid_argument if two cells share a place or a slab
+    ///         and sector have no levels at all
     explicit LocalLevels(const std::vector<LevelCell>& cells);
 
-    /// Levels at slice z and distance r from the rod axis.
-    Levels at(double z, double r) const;
+    /// Levels at slice z, distance r from the rod axis and angle around it
+    /// (degrees, angleAround()).
+    Levels at(double z, double r, double angle = 0.0) const;
 
-    /// The levels of each ring centre in slice z, interpolated along z.
-    std::vector<Levels> ringsAt(double z) const;
+    /// The levels of each ring and sector centre in slice z, interpolated
+    /// along z: the input of atPlace().
+    std::vector<Levels> sliceAt(double z) const;
 
-    /// Levels at distance r, from the ring levels of one slice (ringsAt()).
-    Levels atRadius(const std::vector<Levels>& rings, double r) const;
+    /// Levels at distance r and angle, from the levels of one slice (sliceAt()).
+    Levels atPlace(const std::vector<Levels>& slice, double r, double angle) const;
 
-    const std::vector<double>& slabCentres() const { return slab_centre_; }
-    const std::vector<double>& ringCentres() const { return ring_centre_; }
+    /// The grid: slices of each slab, radii of each ring, angles of each
+    /// sector, all increasing.
+    const std::vector<std::pair<int, int>>& slabs() const { return slabs_; }
+    const std::vector<std::pair<double, double>>& rings() const { return rings_; }
+    const std::vector<std::pair<double, double>>& sectors() const { return sectors_; }
+
+    /// Index of the slab that holds slice z, or -1.
+    int slabIndex(int z) const;
+    /// Index of the ring that holds radius r (the first or last ring beyond them).
+    std::size_t ringIndex(double r) const;
+    /// Index of the sector that holds the angle.
+    std::size_t sectorIndex(double angle) const;
 
 private:
-    std::vector<double> slab_centre_;   ///< z of each slab's centre, increasing
-    std::vector<double> ring_centre_;   ///< r of each ring's centre, increasing
-    std::vector<Levels> levels_;        ///< slab by slab, ring by ring
+    std::vector<std::pair<int, int>> slabs_;
+    std::vector<std::pair<double, double>> rings_;
+    std::vector<std::pair<double, double>> sectors_;
+    std::vector<double> slab_centre_;    ///< z of each slab's centre
+    std::vector<double> ring_centre_;    ///< r of each ring's centre
+    std::vector<double> sector_centre_;  ///< angle of each sector's centre
+    std::vector<Levels> levels_;         ///< slab by slab, ring by ring, sector by sector
 };
 
 /// The label of a value against the levels at its place.
@@ -103,15 +125,17 @@ struct LabelCell {
     int last_slice = 0;
     double r_inner = 0.0;
     double r_outer = 0.0;
+    double a_inner = 0.0;
+    double a_outer = 360.0;
     std::int64_t air = 0;
     std::int64_t epoxy = 0;
     std::int64_t glass = 0;
     std::int64_t voxels() const { return air + epoxy + glass; }
 };
 
-/// Result of classify(): counts per cell of the calibration grid, in the
-/// order of the calibration's cells. Cells that the filtered scan does not
-/// reach have no voxels.
+/// Result of classify(): counts per cell of the calibration grid, slab by
+/// slab, ring by ring, sector by sector. Cells that the filtered scan does
+/// not reach have no voxels.
 struct Classification {
     std::vector<LabelCell> cells;
     std::int64_t air() const;

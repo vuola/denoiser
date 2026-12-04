@@ -1,4 +1,4 @@
-denoiser 4.4.0 classify
+denoiser 4.5.0 classify
 command = denoiser classify data/filtered/Sample3_zmean_r8 --levels run/calibration/sample3_levels.csv --region run/region/sample3_region.txt --out run/classification/sample3_zmean.csv --labels data/labels/Sample3_zmean_labels.vol
 filtered = data/filtered/Sample3_zmean_r8/Sample3_zmean_r8.vol
 origin = 0 0 0
@@ -13,7 +13,7 @@ surface band = 100
 thresholds = halfway between air and epoxy, and between epoxy and glass; levels interpolated between the cell centres
 labels = data/labels/Sample3_zmean_labels.vol
 voxels = 4473256961
-air % = 4.21
-epoxy % = 24.37
-glass % = 71.42
-seconds = 190.6
+air % = 2.69
+epoxy % = 24.71
+glass % = 72.60
+seconds = 282.6

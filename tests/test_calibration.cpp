@@ -116,6 +116,7 @@ TEST_CASE("calibrate: levels per ring, noise, bore-hole air and the air that fol
     s.noise_step = 1;
     s.bore_air_radius = 8.0;
     s.min_voxels = 100;
+    s.min_pool_voxels = 20;
     s.ratio_first_slice = 2;
     s.ratio_last_slice = 9;
 
@@ -132,8 +133,12 @@ TEST_CASE("calibrate: levels per ring, noise, bore-hole air and the air that fol
                     level = 14700.0;  // not air
                 }
                 if (d >= 9.0 && d < 46.0) {
-                    const bool glass = ((x / 2 + y / 2) % 3) != 0;  // two thirds glass
-                    level = (glass ? 19300.0 : 15600.0) + offset;
+                    // Two thirds glass, epoxy in blocks of 6 x 6 whose rim
+                    // next to the glass is 300 brighter (as partial volume
+                    // makes it): only the 2 x 2 core of a block is a pool.
+                    const bool glass = ((x / 6 + y / 6) % 3) != 0;
+                    const bool rim = x % 6 == 0 || x % 6 == 5 || y % 6 == 0 || y % 6 == 5;
+                    level = (glass ? 19300.0 : (rim ? 15900.0 : 15600.0)) + offset;
                 }
                 const std::size_t i = (static_cast<std::size_t>(z) * size.height + y) * size.width + x;
                 filtered[i] = static_cast<float>(level + 60.0 * noise.next());
@@ -162,11 +167,18 @@ TEST_CASE("calibrate: levels per ring, noise, bore-hole air and the air that fol
     for (const denoiser::LevelCell& cell : c.cells) {
         const double offset = 300.0 * (cell.r_inner / 14.0);
         CHECK(cell.peaks.epoxy_found);
-        CHECK(cell.peaks.epoxy == doctest::Approx(15600.0 + offset).epsilon(0.001));
+        CHECK(cell.peaks.epoxy == doctest::Approx(15600.0 + offset).epsilon(0.001));  // the pools
+        CHECK(cell.epoxy_all == doctest::Approx(15900.0 + offset).epsilon(0.002));    // the rims dominate
+        CHECK(cell.pool_voxels > 20);
         CHECK(cell.peaks.glass == doctest::Approx(19300.0 + offset).epsilon(0.001));
         CHECK(cell.noise == doctest::Approx(500.0).epsilon(0.06));
         CHECK(cell.air == doctest::Approx(14400.0 + offset).epsilon(0.002));
     }
+    // Without the pools the epoxy level is that of all voxels.
+    CalibrationSettings no_pools = s;
+    no_pools.pool_radius = 0;
+    const denoiser::Calibration c0 = denoiser::calibrate(f, r, region, no_pools);
+    CHECK(c0.cells[1].peaks.epoxy == doctest::Approx(15900.0 + 300.0).epsilon(0.002));
     CHECK(c.bore[0].peak == doctest::Approx(14400.0).epsilon(0.001));
     CHECK(c.bore[1].peak == doctest::Approx(14700.0).epsilon(0.001));
     for (const denoiser::BoreAir& air : c.bore) {
@@ -183,6 +195,44 @@ TEST_CASE("calibrate: levels per ring, noise, bore-hole air and the air that fol
     all.ratio_last_slice = 1 << 30;
     const denoiser::Calibration both = denoiser::calibrate(f, r, region, all);
     CHECK(both.ratio == doctest::Approx((4900.0 / 1200.0 + 4600.0 / 900.0) / 2).epsilon(0.01));
+
+    // Sectors: the rod material on the side y >= 50 (angles 0-180) made 400
+    // brighter; two sectors find both sides, each with its own levels.
+    std::vector<float> filtered2 = filtered;
+    std::vector<float> raw2 = raw;
+    for (int z = 0; z < size.depth; ++z) {
+        for (int y = 50; y < size.height; ++y) {
+            for (int x = 0; x < size.width; ++x) {
+                const double d = std::hypot(x - 50.0, y - 50.0);
+                if (d >= 9.0 && d < 46.0) {
+                    const std::size_t i = (static_cast<std::size_t>(z) * size.height + y) * size.width + x;
+                    filtered2[i] += 400.0f;
+                    raw2[i] += 400.0f;
+                }
+            }
+        }
+    }
+    ScanInfo f2 = f;
+    f2.volume_path = folder + "/filtered2.vol";
+    ScanInfo r2 = r;
+    r2.volume_path = folder + "/raw2.vol";
+    denoiser::writeVolume(f2, filtered2);
+    denoiser::writeVolume(r2, raw2);
+    CalibrationSettings two = s;
+    two.sectors = 2;
+    const denoiser::Calibration halves = denoiser::calibrate(f2, r2, region, two);
+    REQUIRE(halves.cells.size() == 12);  // 2 slabs x 3 rings x 2 sectors
+    for (const denoiser::LevelCell& cell : halves.cells) {
+        const double offset = 300.0 * (cell.r_inner / 14.0) + (cell.a_inner == 0.0 ? 400.0 : 0.0);
+        CHECK(cell.a_outer - cell.a_inner == 180.0);
+        CHECK(cell.peaks.epoxy == doctest::Approx(15600.0 + offset).epsilon(0.002));
+        CHECK(cell.peaks.glass == doctest::Approx(19300.0 + offset).epsilon(0.001));
+        CHECK(cell.air == doctest::Approx(cell.peaks.epoxy - (cell.peaks.glass - cell.peaks.epoxy) /
+                                                                 (halves.ratio - 1.0)));
+    }
+    CHECK(halves.cells[1].a_inner == 180.0);
+    CHECK(denoiser::calibrationCsv(halves).rfind(
+              "kind,first_slice,last_slice,r_inner,r_outer,a_inner,a_outer,voxels,", 0) == 0);
 
     // Scans of different sizes, a region beyond the scan, a bad setting.
     ScanInfo small = r;

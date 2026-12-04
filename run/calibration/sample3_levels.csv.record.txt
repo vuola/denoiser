@@ -1,5 +1,5 @@
-denoiser 4.3.0 calibrate
-command = denoiser calibrate data/filtered/Sample3_zmean_r8 --raw data/RAW/Sample3 --region run/region/sample3_region.txt --ratio-slices 250 1499 --out run/calibration/sample3_levels.csv
+denoiser 4.5.0 calibrate
+command = denoiser calibrate data/filtered/Sample3_zmean_r8 --raw data/RAW/Sample3 --region run/region/sample3_region.txt --ratio-slices 250 1499 --sectors 8 --out run/calibration/sample3_levels.csv
 filtered = data/filtered/Sample3_zmean_r8/Sample3_zmean_r8.vol
 raw = data/RAW/Sample3/Sample3_.vol
 region file = run/region/sample3_region.txt
@@ -11,8 +11,9 @@ rod radius = 1038.5
 surface band = 100
 slabs = 14
 ring width = 100
+sectors = 8
 noise: every 25th slice, z differences 4 apart
 bore-hole air: within 140 voxels of the bore axis
 ratio k measured in slices = 250 1499
-ratio k = 4.9068
-seconds = 68.0
+ratio k = 5.9606
+seconds = 253.5

@@ -65,7 +65,7 @@ void bracket(const std::vector<double>& c, double x, std::size_t& i0, std::size_
 
 Levels mix(const Levels& a, const Levels& b, double t) {
     return Levels{a.air + t * (b.air - a.air), a.epoxy + t * (b.epoxy - a.epoxy),
-                  a.glass + t * (b.glass - a.glass)};
+                  a.glass + t * (b.glass - a.glass), a.noise + t * (b.noise - a.noise)};
 }
 
 }  // namespace
@@ -85,7 +85,7 @@ std::vector<LevelCell> parseLevelCells(const std::string& text, const std::strin
         column[header[i]] = i;
     }
     for (const char* key : {"kind", "first_slice", "last_slice", "r_inner", "r_outer", "voxels", "epoxy",
-                            "glass", "air"}) {
+                            "glass", "air", "noise"}) {
         if (!column.count(key)) {
             throw std::invalid_argument(name + ": no column '" + key + "'");
         }
@@ -117,12 +117,17 @@ std::vector<LevelCell> parseLevelCells(const std::string& text, const std::strin
         c.last_slice = static_cast<int>(toNumber(f[column["last_slice"]], where));
         c.r_inner = toNumber(f[column["r_inner"]], where);
         c.r_outer = toNumber(f[column["r_outer"]], where);
+        if (column.count("a_inner") && column.count("a_outer")) {
+            c.a_inner = toNumber(f[column["a_inner"]], where);
+            c.a_outer = toNumber(f[column["a_outer"]], where);
+        }
         c.voxels = static_cast<std::int64_t>(toNumber(f[column["voxels"]], where));
         c.peaks.epoxy = level("epoxy");
         c.peaks.glass = level("glass");
         c.peaks.epoxy_found = !std::isnan(c.peaks.epoxy);
         c.peaks.glass_found = !std::isnan(c.peaks.glass);
         c.air = level("air");
+        c.noise = level("noise");
         cells.push_back(c);
     }
     return cells;
@@ -139,69 +144,149 @@ std::vector<LevelCell> readLevelCells(const std::string& path) {
 }
 
 LocalLevels::LocalLevels(const std::vector<LevelCell>& cells) {
-    std::vector<std::pair<int, int>> slabs;
-    std::vector<std::pair<double, double>> rings;
     for (const LevelCell& c : cells) {
-        if (std::find(slabs.begin(), slabs.end(), std::make_pair(c.first_slice, c.last_slice)) == slabs.end()) {
-            slabs.emplace_back(c.first_slice, c.last_slice);
+        const std::pair<int, int> slab{c.first_slice, c.last_slice};
+        const std::pair<double, double> ring{c.r_inner, c.r_outer};
+        const std::pair<double, double> sector{c.a_inner, c.a_outer};
+        if (std::find(slabs_.begin(), slabs_.end(), slab) == slabs_.end()) {
+            slabs_.push_back(slab);
         }
-        if (std::find(rings.begin(), rings.end(), std::make_pair(c.r_inner, c.r_outer)) == rings.end()) {
-            rings.emplace_back(c.r_inner, c.r_outer);
+        if (std::find(rings_.begin(), rings_.end(), ring) == rings_.end()) {
+            rings_.push_back(ring);
+        }
+        if (std::find(sectors_.begin(), sectors_.end(), sector) == sectors_.end()) {
+            sectors_.push_back(sector);
         }
     }
-    std::sort(slabs.begin(), slabs.end());
-    std::sort(rings.begin(), rings.end());
-    if (cells.empty() || cells.size() != slabs.size() * rings.size()) {
-        throw std::invalid_argument("the calibration cells are not a full grid of slabs and rings");
+    if (cells.empty()) {
+        throw std::invalid_argument("the calibration has no cells");
     }
-    levels_.assign(cells.size(), Levels{});
-    std::vector<bool> seen(cells.size(), false);
+    std::sort(slabs_.begin(), slabs_.end());
+    std::sort(rings_.begin(), rings_.end());
+    std::sort(sectors_.begin(), sectors_.end());
+    const std::size_t nr = rings_.size();
+    const std::size_t na = sectors_.size();
+    const auto index = [&](std::size_t s, std::size_t r, std::size_t a) { return (s * nr + r) * na + a; };
+    levels_.assign(slabs_.size() * nr * na, Levels{});
+    std::vector<bool> seen(levels_.size(), false), have(levels_.size(), false);
     for (const LevelCell& c : cells) {
-        const std::size_t s = std::find(slabs.begin(), slabs.end(), std::make_pair(c.first_slice, c.last_slice)) -
-                              slabs.begin();
-        const std::size_t r = std::find(rings.begin(), rings.end(), std::make_pair(c.r_inner, c.r_outer)) -
-                              rings.begin();
-        const std::size_t i = s * rings.size() + r;
+        const std::size_t s = std::find(slabs_.begin(), slabs_.end(), std::make_pair(c.first_slice, c.last_slice)) -
+                              slabs_.begin();
+        const std::size_t r = std::find(rings_.begin(), rings_.end(), std::make_pair(c.r_inner, c.r_outer)) -
+                              rings_.begin();
+        const std::size_t a = std::find(sectors_.begin(), sectors_.end(), std::make_pair(c.a_inner, c.a_outer)) -
+                              sectors_.begin();
+        const std::size_t i = index(s, r, a);
         if (seen[i]) {
-            throw std::invalid_argument("the calibration has two cells for the same slab and ring");
-        }
-        if (!c.peaks.epoxy_found || !c.peaks.glass_found || std::isnan(c.air)) {
-            throw std::invalid_argument("a calibration cell has no epoxy, glass or air level (slices " +
-                                        std::to_string(c.first_slice) + "-" + std::to_string(c.last_slice) +
-                                        ")");
+            throw std::invalid_argument("the calibration has two cells for the same slab, ring and sector");
         }
         seen[i] = true;
-        levels_[i] = Levels{c.air, c.peaks.epoxy, c.peaks.glass};
+        if (c.peaks.epoxy_found && c.peaks.glass_found && !std::isnan(c.air)) {
+            levels_[i] = Levels{c.air, c.peaks.epoxy, c.peaks.glass, c.noise};
+            have[i] = true;
+        }
     }
-    for (const auto& s : slabs) {
-        slab_centre_.push_back(0.5 * (s.first + s.second));
+    // Cells without levels take those of the nearest ring that has them.
+    for (std::size_t s = 0; s < slabs_.size(); ++s) {
+        for (std::size_t a = 0; a < na; ++a) {
+            for (std::size_t r = 0; r < nr; ++r) {
+                if (have[index(s, r, a)]) {
+                    continue;
+                }
+                bool found = false;
+                for (std::size_t d = 1; d < nr && !found; ++d) {
+                    if (r + d < nr && have[index(s, r + d, a)]) {
+                        levels_[index(s, r, a)] = levels_[index(s, r + d, a)];
+                        found = true;
+                    } else if (r >= d && have[index(s, r - d, a)]) {
+                        levels_[index(s, r, a)] = levels_[index(s, r - d, a)];
+                        found = true;
+                    }
+                }
+                if (!found) {
+                    throw std::invalid_argument("the calibration has no levels in slices " +
+                                                std::to_string(slabs_[s].first) + "-" +
+                                                std::to_string(slabs_[s].second) + ", angles " +
+                                                std::to_string(sectors_[a].first) + "-" +
+                                                std::to_string(sectors_[a].second));
+                }
+            }
+        }
     }
-    for (const auto& r : rings) {
-        ring_centre_.push_back(0.5 * (r.first + r.second));
+    for (const auto& v : slabs_) {
+        slab_centre_.push_back(0.5 * (v.first + v.second));
+    }
+    for (const auto& v : rings_) {
+        ring_centre_.push_back(0.5 * (v.first + v.second));
+    }
+    for (const auto& v : sectors_) {
+        sector_centre_.push_back(0.5 * (v.first + v.second));
     }
 }
 
-std::vector<Levels> LocalLevels::ringsAt(double z) const {
+std::vector<Levels> LocalLevels::sliceAt(double z) const {
     std::size_t s0 = 0, s1 = 0;
     double t = 0.0;
     bracket(slab_centre_, z, s0, s1, t);
-    const std::size_t n = ring_centre_.size();
+    const std::size_t n = ring_centre_.size() * sector_centre_.size();
     std::vector<Levels> out(n);
-    for (std::size_t r = 0; r < n; ++r) {
-        out[r] = mix(levels_[s0 * n + r], levels_[s1 * n + r], t);
+    for (std::size_t i = 0; i < n; ++i) {
+        out[i] = mix(levels_[s0 * n + i], levels_[s1 * n + i], t);
     }
     return out;
 }
 
-Levels LocalLevels::atRadius(const std::vector<Levels>& rings, double r) const {
+Levels LocalLevels::atPlace(const std::vector<Levels>& slice, double r, double angle) const {
     std::size_t r0 = 0, r1 = 0;
-    double t = 0.0;
-    bracket(ring_centre_, r, r0, r1, t);
-    return mix(rings[r0], rings[r1], t);
+    double tr = 0.0;
+    bracket(ring_centre_, r, r0, r1, tr);
+    // Around the axis the sectors close on themselves.
+    const std::vector<double>& c = sector_centre_;
+    const std::size_t na = c.size();
+    std::size_t a0 = 0, a1 = 0;
+    double ta = 0.0;
+    if (na > 1) {
+        if (angle < c.front() || angle >= c.back()) {
+            a0 = na - 1;
+            a1 = 0;
+            const double span = c.front() + 360.0 - c.back();
+            ta = (angle >= c.back() ? angle - c.back() : angle + 360.0 - c.back()) / span;
+        } else {
+            bracket(c, angle, a0, a1, ta);
+        }
+    }
+    const Levels inner = mix(slice[r0 * na + a0], slice[r0 * na + a1], ta);
+    const Levels outer = mix(slice[r1 * na + a0], slice[r1 * na + a1], ta);
+    return mix(inner, outer, tr);
 }
 
-Levels LocalLevels::at(double z, double r) const {
-    return atRadius(ringsAt(z), r);
+Levels LocalLevels::at(double z, double r, double angle) const {
+    return atPlace(sliceAt(z), r, angle);
+}
+
+int LocalLevels::slabIndex(int z) const {
+    for (std::size_t s = 0; s < slabs_.size(); ++s) {
+        if (z >= slabs_[s].first && z <= slabs_[s].second) {
+            return static_cast<int>(s);
+        }
+    }
+    return -1;
+}
+
+std::size_t LocalLevels::ringIndex(double r) const {
+    std::size_t i = 0;
+    while (i + 1 < rings_.size() && r >= rings_[i + 1].first) {
+        ++i;
+    }
+    return i;
+}
+
+std::size_t LocalLevels::sectorIndex(double angle) const {
+    std::size_t i = 0;
+    while (i + 1 < sectors_.size() && angle >= sectors_[i + 1].first) {
+        ++i;
+    }
+    return i;
 }
 
 std::int64_t Classification::air() const {
@@ -236,34 +321,24 @@ Classification classify(const ScanInfo& filtered, const int origin[3], const Ana
         throw std::invalid_argument("the origin of the filtered scan must not be negative");
     }
 
-    // The cells of the counts, in the order of the calibration's cells.
+    // The cells of the counts: the whole grid, slab, ring, sector.
     Classification result;
-    for (const LevelCell& c : cells) {
-        LabelCell l;
-        l.first_slice = c.first_slice;
-        l.last_slice = c.last_slice;
-        l.r_inner = c.r_inner;
-        l.r_outer = c.r_outer;
-        result.cells.push_back(l);
-    }
-    std::vector<double> ring_inner;
-    for (const LabelCell& c : result.cells) {
-        if (std::find(ring_inner.begin(), ring_inner.end(), c.r_inner) == ring_inner.end()) {
-            ring_inner.push_back(c.r_inner);
-        }
-    }
-    std::sort(ring_inner.begin(), ring_inner.end());
-    const auto cellOf = [&](int z) {
-        // index of the first cell of slab z in result.cells, per ring
-        std::vector<std::size_t> of(ring_inner.size(), result.cells.size());
-        for (std::size_t i = 0; i < result.cells.size(); ++i) {
-            const LabelCell& c = result.cells[i];
-            if (z >= c.first_slice && z <= c.last_slice) {
-                of[std::lower_bound(ring_inner.begin(), ring_inner.end(), c.r_inner) - ring_inner.begin()] = i;
+    for (const auto& slab : levels.slabs()) {
+        for (const auto& ring : levels.rings()) {
+            for (const auto& sector : levels.sectors()) {
+                LabelCell l;
+                l.first_slice = slab.first;
+                l.last_slice = slab.second;
+                l.r_inner = ring.first;
+                l.r_outer = ring.second;
+                l.a_inner = sector.first;
+                l.a_outer = sector.second;
+                result.cells.push_back(l);
             }
         }
-        return of;
-    };
+    }
+    const std::size_t n_rings = levels.rings().size();
+    const std::size_t n_sectors = levels.sectors().size();
 
     const VolumeSize& size = filtered.size;
     const VolumeSize grid{origin[0] + size.width, origin[1] + size.height, origin[2] + size.depth};
@@ -286,8 +361,8 @@ Classification classify(const ScanInfo& filtered, const int origin[3], const Ana
         if (spans.empty()) {
             continue;
         }
-        const std::vector<std::size_t> cell_of = cellOf(z);
-        const std::vector<Levels> rings = levels.ringsAt(z);
+        const int slab = levels.slabIndex(z);
+        const std::vector<Levels> slice_levels = levels.sliceAt(z);
         const double rx = region.rod.x0 + region.rod.dx * z;
         const double ry = region.rod.y0 + region.rod.dy * z;
         const std::vector<float> slice = readRegion(filtered, Region{0, 0, lz, size.width, size.height, 1});
@@ -301,12 +376,13 @@ Classification classify(const ScanInfo& filtered, const int origin[3], const Ana
             const std::size_t row = static_cast<std::size_t>(sp.y - origin[1]) * w;
             for (int x = std::max(sp.x_begin, origin[0]); x < sp.x_end; ++x) {
                 const double r = std::hypot(x - rx, sp.y - ry);
+                const double angle = angleAround(x - rx, sp.y - ry);
                 const std::size_t i = row + static_cast<std::size_t>(x - origin[0]);
-                const Label label = classifyValue(slice[i], levels.atRadius(rings, r));
-                const std::size_t ring = std::max<std::ptrdiff_t>(
-                    0, std::upper_bound(ring_inner.begin(), ring_inner.end(), r) - ring_inner.begin() - 1);
-                const std::size_t c = cell_of[ring];
-                if (c < result.cells.size()) {
+                const Label label = classifyValue(slice[i], levels.atPlace(slice_levels, r, angle));
+                if (slab >= 0) {
+                    const std::size_t c = (static_cast<std::size_t>(slab) * n_rings + levels.ringIndex(r)) *
+                                              n_sectors +
+                                          levels.sectorIndex(angle);
                     LabelCell& cell = result.cells[c];
                     if (label == Label::kAir) {
                         ++cell.air;
@@ -342,14 +418,15 @@ std::string classificationCsv(const Classification& c) {
         }
         out << "\n";
     };
-    out << "kind,first_slice,last_slice,r_inner,r_outer,voxels,air,epoxy,glass,glass_share,air_share\n";
+    out << "kind,first_slice,last_slice,r_inner,r_outer,a_inner,a_outer,voxels,air,epoxy,glass,glass_share,"
+           "air_share\n";
     for (const LabelCell& cell : c.cells) {
         std::ostringstream where;
         where << cell.first_slice << "," << cell.last_slice << "," << std::fixed << std::setprecision(1)
-              << cell.r_inner << "," << cell.r_outer;
+              << cell.r_inner << "," << cell.r_outer << "," << cell.a_inner << "," << cell.a_outer;
         line("cell", where.str(), cell.air, cell.epoxy, cell.glass);
     }
-    line("total", ",,,", c.air(), c.epoxy(), c.glass());
+    line("total", ",,,,,", c.air(), c.epoxy(), c.glass());
     return out.str();
 }
 

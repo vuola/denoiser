@@ -5,7 +5,8 @@
 //
 // Command-line entry point: the commands "info" (step 1.1), "crop" and
 // "profile" (step 1.3), "noise" (step 1.4), "run" (steps 1.7 and 1.8),
-// "region" (step 4.2), "calibrate" (step 4.3) and "classify" (step 4.4).
+// "region" (step 4.2), "calibrate" (step 4.3), "classify" (step 4.4) and
+// "pockets" (step 4.5).
 
 #include <algorithm>
 #include <chrono>
@@ -25,6 +26,7 @@
 #include "calibration.hpp"
 #include "classification.hpp"
 #include "nlm_scan.hpp"
+#include "pocket_search.hpp"
 #include "noise_estimate.hpp"
 #include "preprocess.hpp"
 #include "radial_profile.hpp"
@@ -65,6 +67,8 @@ void print_usage(std::ostream& out) {
            "                                             epoxy, glass, air and noise levels\n"
            "  denoiser classify <filtered> --levels FILE.csv --region FILE --out FILE.csv\n"
            "                                             air, epoxy and glass per voxel\n"
+           "  denoiser pockets <raw> --levels FILE.csv --region FILE --out FILE.csv\n"
+           "                                             air pockets in the raw scan\n"
            "  denoiser --version\n"
            "  denoiser --help\n"
            "\n"
@@ -124,6 +128,7 @@ void print_usage(std::ostream& out) {
            "  --out FILE         the table, CSV (required)\n"
            "  --slabs N          number of slabs (default 14)\n"
            "  --ring W           ring width in voxels (default 100)\n"
+           "  --sectors N        sectors of equal angle around the rod axis (default 1)\n"
            "  --ratio-slices Z0 Z1   measure the contrast ratio k only in the slabs\n"
            "                     within these slices (default: all)\n"
            "\n"
@@ -136,7 +141,20 @@ void print_usage(std::ostream& out) {
            "  --labels FILE.vol  also write a label volume (8-bit: 0 outside the region,\n"
            "                     1 air, 2 epoxy, 3 glass)\n"
            "  --origin X Y Z     where the filtered scan's first voxel lies in the scan,\n"
-           "                     for a scan of a box (default 0 0 0)\n";
+           "                     for a scan of a box (default 0 0 0)\n"
+           "\n"
+           "pockets: searches the raw scan for air pockets: seeds where the mean of a\n"
+           "7x7x7 cube lies far below the local epoxy level, grown by the voxels whose\n"
+           "3x3x3 mean lies below the midpoint between air and epoxy, joined into\n"
+           "pockets. Writes the list (largest first), a summary at several volume\n"
+           "limits (<out>.summary.csv) and a record (<out>.record.txt)\n"
+           "  --levels FILE      the calibration table of 'calibrate' (required)\n"
+           "  --region FILE      the analysis region (required)\n"
+           "  --out FILE         the list of pockets, CSV (required)\n"
+           "  --sigmas S         seed test: noise units below epoxy (default 6)\n"
+           "  --noise-factor F   noise of a 7x7x7 mean / noise of one voxel (default 0.155)\n"
+           "  --volume-limits V1,V2,...   volume limits of the summary, voxels\n"
+           "                     (default 500,1000,2000,4000,8000,16000,32000,64000)\n";
 }
 
 /**
@@ -851,7 +869,7 @@ int run_calibrate(std::vector<std::string> words) {
     for (const std::string& word : words) {
         command_line += " " + word;
     }
-    std::vector<std::string> raw_words, region_words, out, slabs_words, ring_words, ratio_words;
+    std::vector<std::string> raw_words, region_words, out, slabs_words, ring_words, ratio_words, sector_words;
     if (!take_option(words, "--raw", 1, raw_words)) {
         throw std::invalid_argument("--raw <scan> is required");
     }
@@ -867,6 +885,9 @@ int run_calibrate(std::vector<std::string> words) {
     }
     if (take_option(words, "--ring", 1, ring_words)) {
         settings.ring_width = to_voxels(ring_words[0], "the ring width", 1);
+    }
+    if (take_option(words, "--sectors", 1, sector_words)) {
+        settings.sectors = to_voxels(sector_words[0], "the number of sectors", 1);
     }
     const bool has_ratio = take_option(words, "--ratio-slices", 2, ratio_words);
     if (has_ratio) {
@@ -895,6 +916,7 @@ int run_calibrate(std::vector<std::string> words) {
            << "region file = " << region_words[0] << "\n"
            << denoiser::analysisRegionText(region) << "slabs = " << settings.slabs << "\n"
            << "ring width = " << settings.ring_width << "\n"
+           << "sectors = " << settings.sectors << "\n"
            << "noise: every " << settings.noise_step << "th slice, z differences " << settings.noise_distance
            << " apart\n"
            << "bore-hole air: within " << settings.bore_air_radius << " voxels of the bore axis\n"
@@ -995,6 +1017,107 @@ int run_classify(std::vector<std::string> words) {
 }
 
 /**
+ * @brief The command "pockets": air pockets in the raw scan.
+ *
+ * Writes the list of pockets, the summary at the volume limits and a record,
+ * and prints the summary.
+ *
+ * @param words The command-line words after "pockets".
+ * @return kOk.
+ * @throws std::invalid_argument for a wrong command line, region file or table.
+ * @throws std::runtime_error if a file cannot be read or written.
+ */
+int run_pockets(std::vector<std::string> words) {
+    std::string command_line = "denoiser pockets";
+    for (const std::string& word : words) {
+        command_line += " " + word;
+    }
+    std::vector<std::string> levels_words, region_words, out, sigma_words, factor_words, limit_words;
+    if (!take_option(words, "--levels", 1, levels_words)) {
+        throw std::invalid_argument("--levels FILE is required");
+    }
+    if (!take_option(words, "--region", 1, region_words)) {
+        throw std::invalid_argument("--region FILE is required");
+    }
+    if (!take_option(words, "--out", 1, out)) {
+        throw std::invalid_argument("--out FILE is required");
+    }
+    denoiser::PocketSettings settings;
+    if (take_option(words, "--sigmas", 1, sigma_words)) {
+        settings.seed_sigmas = to_number<double>(sigma_words[0], "the seed test in noise units");
+    }
+    if (take_option(words, "--noise-factor", 1, factor_words)) {
+        settings.seed_noise_factor = to_number<double>(factor_words[0], "the noise factor");
+    }
+    if (take_option(words, "--volume-limits", 1, limit_words)) {
+        settings.volume_limits.clear();
+        std::istringstream list(limit_words[0]);
+        std::string item;
+        while (std::getline(list, item, ',')) {
+            settings.volume_limits.push_back(to_voxels(item, "a volume limit", 1));
+        }
+        std::sort(settings.volume_limits.begin(), settings.volume_limits.end());
+    }
+    const denoiser::ScanInfo raw = take_scan(words);
+    const denoiser::AnalysisRegion region = denoiser::readAnalysisRegion(region_words[0]);
+    const std::vector<denoiser::LevelCell> cells = denoiser::readLevelCells(levels_words[0]);
+    double voxel_um = 0.0;
+    if (raw.voxel_size[0] > 0.0 && raw.voxel_size[0] == raw.voxel_size[1] &&
+        raw.voxel_size[0] == raw.voxel_size[2]) {
+        if (raw.unit == "mm") {
+            voxel_um = raw.voxel_size[0] * 1000.0;
+        } else if (raw.unit == "um" || raw.unit == "µm") {
+            voxel_um = raw.voxel_size[0];
+        }
+    }
+
+    const auto start = std::chrono::steady_clock::now();
+    const denoiser::PocketSearch search = denoiser::findPockets(raw, region, cells, settings);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+
+    const std::string summary = denoiser::pocketSummaryCsv(search, settings, voxel_um);
+    const std::string summary_path = out[0] + ".summary.csv";
+    for (const auto& file : {std::make_pair(out[0], denoiser::pocketsCsv(search, voxel_um)),
+                             std::make_pair(summary_path, summary)}) {
+        std::ofstream stream(file.first, std::ios::binary);
+        stream << file.second;
+        if (!stream) {
+            throw std::runtime_error(file.first + ": cannot write the table");
+        }
+    }
+    const std::string record_path = out[0] + ".record.txt";
+    std::ofstream record(record_path, std::ios::binary);
+    record << "denoiser " << denoiser::version() << " pockets\n"
+           << "command = " << command_line << "\n"
+           << "raw = " << raw.volume_path << "\n"
+           << "levels = " << levels_words[0] << "\n"
+           << "region file = " << region_words[0] << "\n"
+           << denoiser::analysisRegionText(region)
+           << "seed = mean of 7x7x7 raw voxels at least " << settings.seed_sigmas
+           << " noise units below the local epoxy level; noise of the mean = " << settings.seed_noise_factor
+           << " * noise of one voxel\n"
+           << "extent = voxels within the cube of a seed whose 3x3x3 mean lies below (air + epoxy) / 2\n"
+           << "pockets = 26-connected, holding at least one seed\n"
+           << "voxel edge (um) = " << voxel_um << "\n"
+           << "voxels searched = " << search.region_voxels << "\n"
+           << "seed voxels = " << search.seed_voxels << "\n"
+           << "pockets = " << search.pockets.size() << "\n"
+           << std::fixed << std::setprecision(1) << "seconds = " << seconds << "\n";
+    if (!record) {
+        throw std::runtime_error(record_path + ": cannot write the record");
+    }
+
+    std::cout << "Voxels searched: " << search.region_voxels << "\n"
+              << "Seed voxels:     " << search.seed_voxels << "\n"
+              << "Pockets:         " << search.pockets.size() << "\n"
+              << std::fixed << std::setprecision(1) << "Time:            " << seconds << " s\n"
+              << "List:            " << out[0] << "\n"
+              << "Summary:         " << summary_path << "\n"
+              << summary;
+    return kOk;
+}
+
+/**
  * @brief Program entry point.
  * @param argc Number of command-line words, including the program name.
  * @param argv The command-line words.
@@ -1042,6 +1165,9 @@ int main(int argc, char* argv[]) {
         }
         if (command == "classify") {
             return run_classify(words);
+        }
+        if (command == "pockets") {
+            return run_pockets(words);
         }
     } catch (const std::invalid_argument& error) {
         std::cerr << "denoiser " << command << ": " << error.what() << "\n";

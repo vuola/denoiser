@@ -21,7 +21,7 @@ completed.
 | 11 | Step 1.4: noise estimate, and the noise of the present scans | Done, committed |
 | 12 | Step 1.5: filter settings, and which of them suit fibre rods | Done, committed |
 | 13 | Step 1.6: the fast filter and its accuracy | Done, committed |
-| 14 | `Sample3`: first look at the new scan, and plan changes | Reviewed; plan changes applied, not committed |
+| 14 | `Sample3`: first look at the new scan, and plan changes | Reviewed, committed |
 
 ---
 
@@ -2736,7 +2736,7 @@ of it the brute-force filter on the 232³ crop).
 ## 14. Sample3 — first look at the new scan, and plan changes
 
 Status: **reviewed; the plan changes of section 14.9 are applied to
-section 1.6; not committed.**
+section 1.6; committed.**
 
 A new scan, `Sample3`, arrived after step 1.6. The project owner noted on
 first sight: the voxel size is about 2.5 µm, not 1 µm; the scan is larger

@@ -77,3 +77,6 @@ ORIGINAL_CODE/
 
 # Python cache
 __pycache__/
+
+# Report PDFs are built on demand with "make report", not tracked
+/latex/*.pdf

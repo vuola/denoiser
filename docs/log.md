@@ -25,6 +25,7 @@ in [README.md](../README.md).**
 | 14 | `Sample3`: first look at the new scan, and plan changes | Reviewed, committed |
 | 15 | Step 1.7: the mean along z | Done, committed |
 | 16 | Step 1.8: `denoiser run` and the run record | Done, committed |
+| 17 | Step 1.9: phase 1 report | Done, committed |
 
 ---
 
@@ -3227,3 +3228,60 @@ reports nothing.
   review: the command `zmean` of step 1.7 is removed; `run` is the one
   filtering command, so every filtered scan has a full record. The
   functions `meanAlongZ` and `meanAlongZScan` stay.
+
+## 17. Step 1.9 — Phase 1 report
+
+Status: **done, committed.**
+
+The report of phases 0 and 1 (decided in review of step 0.4: no separate
+phase 0 report), written from chapters 3–16.
+
+### 17.1 What was added
+
+| File | Purpose |
+|---|---|
+| `latex/phase1.tex` | The report: 14 sections and two appendices, 17 pages |
+| `.gitignore` | Report PDFs in `latex/` are not tracked |
+| `makefile`, target `report` | Builds a report on the second machine and fetches the PDF (open point of section 3.6) |
+
+```
+make report                  latex/phase1.pdf
+make report REPORT=phase4    a later report
+```
+
+The target sends the working tree's `latex/` folder into `build/latex/` of
+the remote clone, so the clone's own files are not touched, runs `latexmk`
+there and copies the PDF back. On failure it prints the end of the LaTeX
+output.
+
+### 17.2 Content
+
+| Section | Content | From log |
+|---|---|---|
+| 1–2 | Question, starting point, plan, conventions; the scans | 1, 2, 5, 14 |
+| 3 | The filter's definition; the original program not repeatable; its 32-bit running sums; the brute-force reference | 4, 6, 7.4 |
+| 4–5 | Phantom and scores; baseline (run time, memory, scores) | 6, 7 |
+| 6 | Reader, writer, crop, mapping, brightness drift | 8, 9, 10 |
+| 7 | Noise estimate; shared noise; sigma from z differences 4 apart | 11 |
+| 8 | Filter settings; rod defaults | 12 |
+| 9 | Fast filter: method, accuracy, run time | 13 |
+| 10 | `Sample3`: scan, rim, ends, air and material levels, dark voxels, smallest air pocket | 14 |
+| 11 | Mean along z on `Sample3` | 15 |
+| 12 | `denoiser run`, run record, streaming | 16 |
+| 13–14 | Tests; conclusions against the acceptance rule of phase 1; next steps | all |
+| A–B | Commands; references | |
+
+Figures: the five slice images of `latex/figures/` and four plots drawn by
+LaTeX (pgfplots) from the numbers of the log: the original program's error
+against the volume size, the baseline scores against sigma and against the
+z radius, and the noise estimate against distance. All numbers in the
+report are those of the log; nothing was measured anew.
+
+The report names no machine details beyond "Windows development machine"
+and "second Linux machine", and no customer or supplier.
+
+### 17.3 Decisions in review
+
+- **The PDF is built on demand only** (`make report`), not tracked in git.
+  It is 1.7 MB, nearly all of it the slice images, and would be a second
+  copy of what the source and the figures already hold.

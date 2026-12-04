@@ -7,6 +7,8 @@
 #   make bruteforce    build the slow definition-based filter -> build/denoiser_bruteforce
 #   make clean         remove all build output
 #   make remote-test   run the tests of the last commit on the remote machine
+#   make report        build a phase report on the remote machine -> latex/<name>.pdf
+#                      (REPORT=phase1 by default)
 #   make help          list the targets
 #
 # Options (append to the command, e.g. "make test SANITIZE=1"):
@@ -57,7 +59,7 @@ TEST_OBJ := $(TEST_SRC:%.cpp=$(BUILD)/%.o)
 PROGRAM  := $(BUILD)/denoiser$(EXE)
 TESTS    := $(BUILD)/run_tests$(EXE)
 
-.PHONY: all test reference bruteforce clean remote-test help
+.PHONY: all test reference bruteforce clean remote-test report help
 
 all: $(PROGRAM)
 
@@ -132,5 +134,17 @@ remote-test:
 	git push --force $(REMOTE) HEAD:refs/heads/remote-test
 	ssh $(REMOTE) "cd $(REMOTE_DIR) && git checkout --quiet --force --detach remote-test && make test"
 
+# Builds a report with latexmk on the remote machine, where TeX Live is
+# installed (docs/log.md section 1.4). The working tree's latex/ folder is
+# sent (uncommitted changes included) into build/latex/ of the remote clone,
+# so the clone's own files are not touched, and the PDF comes back into
+# latex/.
+REPORT := phase1
+
+report:
+	tar -cf - latex | ssh $(REMOTE) "rm -rf $(REMOTE_DIR)/build/latex && mkdir -p $(REMOTE_DIR)/build/latex && tar -xf - -C $(REMOTE_DIR)/build/latex"
+	ssh $(REMOTE) "cd $(REMOTE_DIR)/build/latex/latex && latexmk -pdf -interaction=nonstopmode -halt-on-error $(REPORT).tex > latexmk.out 2>&1 || (tail -40 latexmk.out; exit 1)"
+	ssh $(REMOTE) "cat $(REMOTE_DIR)/build/latex/latex/$(REPORT).pdf" > latex/$(REPORT).pdf
+
 help:
-	@sed -n '2,15p' makefile
+	@sed -n '2,17p' makefile

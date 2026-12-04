@@ -1,0 +1,908 @@
+% denoiser - phase 1 report (covers phase 0 and phase 1, steps 0.1-1.8).
+% Built with "make report" (latexmk on the second machine); the figures come
+% from latex/figures/, rendered by run/figures.py, and from the numbers of
+% docs/log.md, which is the detailed record behind every statement here.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[margin=25mm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cleveref}
+
+\graphicspath{{figures/}}
+
+\newcommand{\um}{\,\textmu m}
+\newcommand{\x}{\ensuremath{\times}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\sigmaz}{\ensuremath{\sigma_4}}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.5ex}
+
+\title{\textbf{denoiser}\\[1ex]\large Phase 1 report: reading the scans, two denoising methods,\\ and a first look at \code{Sample3}}
+\author{denoiser project}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent
+The project answers one question: \emph{are there air bubbles in the epoxy}
+of a pultruded glass-fibre rod, judged from a micro-CT scan. This report
+covers the first two phases of the work: the foundation (phase~0) and the
+tool that reads a scan as the CT lab delivers it, estimates its noise and
+denoises it (phase~1). The original Non-Local Means (NLM) program was found
+to be neither repeatable nor accurate in its 32-bit running sums; a
+brute-force filter written from the definition replaced it as the reference.
+A new fast NLM filter reproduces that reference exactly in double precision
+and to within one 16-bit count in single precision. On a synthetic rod, a
+plain mean along the fibre direction classified glass and epoxy as well as
+the best NLM setting, at a tiny fraction of the cost. Both methods are now
+offered by one command, \code{denoiser run}, which handles scans larger than
+the memory and records every setting. The scan to be analysed,
+\code{Sample3} (2.5\um{} voxels, 24\,GB), resolves single fibres; after the
+mean along the fibres glass and epoxy are 9.6 noise units apart, epoxy and
+air only 3.3. Air pockets therefore have to be found as groups of voxels; a
+first estimate puts the smallest detectable pocket at about 25\um{} across.
+\end{abstract}
+
+\tableofcontents
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+\subsection{The question}
+
+The samples are pultruded glass-fibre rods: glass fibres running along the
+rod, with epoxy between them. The question to answer is whether the epoxy
+holds air bubbles. A micro-CT scan shows the rod as a three-dimensional grid
+of grey values (voxels), where brighter means stronger X-ray attenuation:
+glass is brightest, epoxy darker, air darkest. Two things make the question
+hard. The noise of a single voxel is about as large as the step from epoxy
+to air, so a single dark voxel means little; and the reconstruction itself
+produces dark streaks and bands that can look like air. Every step of the
+work, and every test, is kept only if it helps to answer the question.
+
+\subsection{Starting point}
+
+The project started from a 3D NLM filter in C++ by Samuel Väisänen (2024), a
+port of the 2D ImageJ plugin by Behnel and Wagner (GPL-3). It implements the
+fast algorithm of Darbon et~al.\ (2008), with the noise threshold and the
+parameter table of Buades, Coll and Morel (IPOL, 2011). It reads one format
+only (headerless 32-bit big-endian floats, size taken from the file name,
+values on the scale 0--255), needs a chain of ImageJ steps and Python scripts
+to prepare its input, and took about 14 hours for a scan of
+$1000\x1000\x900$ voxels, according to its author.
+
+\subsection{Plan and scope of this report}
+
+The work is planned in phases:
+
+\begin{description}
+\item[Phase 0] Foundation: build, tests, the original program as a
+  reference, a synthetic rod with known contents, a baseline.
+\item[Phase 1] Reading scans, pre-processing, noise estimate, filter
+  settings, a fast and accurate NLM filter, a second filter method (mean
+  along the fibres), and one command that runs it all.
+\item[Phase 4] Analysis of \code{Sample3}: analysis region, calibration,
+  classification into glass, epoxy and air, and the search for air pockets;
+  the answer to the question.
+\item[Decision point D] NLM or the mean along the fibres, taken on
+  \code{Sample3} with the classification of phase~4.
+\item[Phases 2, 3, 5] Refactoring of the methods kept, the final report, and
+  speed and GPU work for NLM only if D keeps it.
+\end{description}
+
+This report covers phases 0 and 1 (steps 0.1--1.8) and the first look at
+\code{Sample3}, which changed the plan. The project log
+(\code{docs/log.md}) holds the detailed record of every step; section
+references of the form ``log~12.5'' point there.
+
+\subsection{Conventions}
+
+Voxel coordinates are counted from zero, in the order $x, y, z$, with $z$
+along the rod axis. Grey values are given in stored 16-bit counts unless
+stated otherwise; some phase-0 results use the working scale 0--255 of the
+original program, where one unit is 257 counts. All code is C++17 with
+OpenMP, built with GNU make and tested with doctest. It is built and tested
+on two machines: a Windows development machine (MinGW g++) and a second
+Linux machine. No unsafe floating-point flags are used, so results compare
+between the machines; many are identical bit for bit.
+
+% ---------------------------------------------------------------------------
+\section{Data}
+
+\begin{table}[h]
+\centering
+\caption{Scans used in phases 0 and 1.}
+\label{tab:scans}
+\small
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+Scan & Voxel & Size (voxels) & Use \\
+\midrule
+\code{Sample1\_18p15\_5mu} & 5\um & $1142\x1142\x1000$ & Phase 0--1 development; inside an 18\,mm rod, no air in view \\
+\code{Sample2\_5mu} & 5\um & $1142\x1142\x1000$ & The same; 64\textsuperscript{3} crops of both are the tracked test scans \\
+\code{Sample3} & 2.5\um & $2284\x2284\x2304$ & The scan to analyse: the whole 5\,mm rod with a bore hole and air around it; 24\,GB \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The CT lab delivers each scan as a folder with a \code{.vol} file (headerless
+16-bit unsigned little-endian voxels, $x$ fastest) and a \code{.vgi} text
+file with size, sample type and voxel size, plus files describing the
+acquisition. No further scans will come; the analysis is done on
+\code{Sample3} at 2.5\um.
+
+At 5\um{} a fibre is only about four voxels wide and the epoxy between
+fibres one or two, so the 5\um{} scans cannot show glass and epoxy as
+separate regions. They served to build and test the tool. \code{Sample3}
+resolves the fibres (\cref{sec:sample3}).
+
+% ---------------------------------------------------------------------------
+\section{The reference: what the filter computes}
+\label{sec:reference}
+
+\subsection{The filter}
+
+Non-Local Means replaces every voxel by a weighted mean of voxels in a
+search window around it, weighting each by how similar its neighbourhood
+(its \emph{patch}) is to that of the voxel being filtered. For a voxel $p$
+and a shift $d$ in the search window:
+\begin{align*}
+  D(p,d) &= \sum_{q \in P} \bigl(v(p+q) - v(p+q+d)\bigr)^2, \\
+  E(p,d) &= D(p,d) - 2\sigma^2 N, \\
+  w(p,d) &= \begin{cases} 1 & E \le 0, \\ h^2 / (h^2 + E) & E > 0, \end{cases}
+\end{align*}
+where $P$ is the set of patch offsets, $N$ the number of voxels in a patch,
+$\sigma$ the noise standard deviation and $h$ the filtering strength. The
+result at $p$ is the weighted mean of the $v(p+d)$, with $p$ itself
+included at the largest weight found for $p$. The term $2\sigma^2 N$ is what
+noise alone contributes to the distance of two identical patches. This is
+the behaviour of the original program; the IPOL paper divides $D$ by $N$
+and uses $\exp(-E/h^2)$ instead. The original program picks patch radius,
+search radius and $h$ from $\sigma$ by a table, with one radius for all
+three axes (log~6.4).
+
+\subsection{The original program is not repeatable}
+
+Two runs of the original program on the same input differ: 86\,\% of the
+float results change, by up to 0.0002 on the 0--255 scale, and 0.5\,\% of
+the 16-bit results by one count. Its workers take search shifts from a
+shared counter, keep their own partial sums and add them at the end, so the
+order of additions depends on thread timing. A variant with one worker,
+built from the unchanged source, is repeatable and gives identical results
+on both machines (log~4.3).
+
+\subsection{Its 32-bit running sums cost accuracy}
+
+To have a reference that can be rebuilt from the repository, the filter was
+written once more straight from its definition (\code{nlmBruteForce}): every
+patch distance summed voxel by voxel, everything in double precision, the
+order of operations fixed per voxel. It is slow by design and meant for
+volumes up to about 128\textsuperscript{3}.
+
+The one-worker original program differs from it by far more than rounding
+(\cref{tab:origerror}, \cref{fig:origerror}). A copy of the original source
+changed in one respect only, its running-sum table switched from 32-bit to
+64-bit floats, agrees with the brute-force filter to 0.007. The cause is
+thus the 32-bit running sums: they add squared differences over a whole
+block of up to 256\textsuperscript{3} voxels and reach $10^8$ and more,
+where a 32-bit float resolves only steps of 8 or 16, while a patch distance
+is the small difference of eight such sums (log~6.5, 7.4).
+
+\begin{table}[h]
+\centering
+\caption{Original program (one worker) against the brute-force filter,
+crops of \code{Sample2\_5mu}; differences on the 0--255 scale.}
+\label{tab:origerror}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Volume & $\sigma$ & Largest & RMS & 16-bit voxels that differ \\
+\midrule
+64\textsuperscript{3} & 10 & 2.74 & 0.049 & 68\,\% \\
+128\textsuperscript{3} & 10 & 7.53 & 0.148 & 89\,\% \\
+232\textsuperscript{3} & 10 & 17.64 & 0.480 & 97\,\% \\
+64\textsuperscript{3} & 17 & 0.24 & 0.003 & 31\,\% \\
+128\textsuperscript{3} & 17 & 0.39 & 0.008 & 49\,\% \\
+232\textsuperscript{3} & 17 & 1.43 & 0.036 & 71\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth, height=5.2cm,
+  xlabel={Edge of the volume (voxels)}, ylabel={Largest difference (0--255 scale)},
+  xmode=log, ymode=log, log basis x=2,
+  xtick={64,128,232}, xticklabels={64,128,232},
+  legend pos=north west, legend style={font=\small}, grid=major]
+\addplot+[mark=*] coordinates {(64,2.74) (128,7.53) (232,17.64)};
+\addplot+[mark=square*] coordinates {(64,0.24) (128,0.39) (232,1.43)};
+\legend{$\sigma=10$, $\sigma=17$}
+\end{axis}
+\end{tikzpicture}
+\caption{The original program's error grows with the volume it sums over.
+Real scans are filtered in blocks of 256\textsuperscript{3}, so the
+232\textsuperscript{3} row is its working condition. At $\sigma=17$, the
+value used on the earlier samples, the RMS error is 0.04 against a noise of
+about 17, so results made with it stand.}
+\label{fig:origerror}
+\end{figure}
+
+\textbf{Decision.} The brute-force filter is the reference. New code must
+match it tightly on small test volumes; the distance of the original program
+from it is measured and explained by the finding above. This is the
+acceptance rule of phase 1.
+
+% ---------------------------------------------------------------------------
+\section{A synthetic rod with known contents}
+
+Real scans have no noise-free truth, so filter quality was judged on a
+phantom: a synthetic rod with known noise and a known material for every
+voxel (\code{tests/phantom/make\_phantom.py}, log~6.2). Fibres are circles
+on a hexagonal grid filling 60\,\% of the volume, rotating slowly about the
+rod axis and drifting sideways together; epoxy fills the gaps; an air hole
+runs along the axis; small voids of known size sit in the epoxy. Noise is
+added with a known $\sigma$ of 14 on the 0--255 scale, optionally shared
+between neighbouring voxels as in the real scans (\cref{sec:noise}). The
+same seed gives byte-identical files on both machines.
+
+\begin{table}[h]
+\centering
+\caption{The two phantoms.}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \code{fine} & \code{coarse} \\
+\midrule
+Size & $160\x160\x96$ & $64\x64\x64$ \\
+Fibre diameter & 20 voxels & 4 voxels (as the 5\um{} scans) \\
+Void diameters & 1, 3, 5, 7 voxels & 1, 3 voxels \\
+Noise $\sigma$ & 14 (0--255 scale) & 14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fine phantom was meant to imitate a 1\um{} scan with 20\um{} fibres;
+\code{Sample3}, with 2.5\um{} voxels and fibres about 15 voxels across, is
+close to it in voxels.
+
+A filtered phantom is scored by the share of voxels classified wrongly when
+each voxel is classified from its value alone, with fixed thresholds halfway
+between the air, epoxy and glass levels (\code{wrong}), and by how much of
+the step from epoxy down to air is left in the void voxels (\code{void
+contrast}: 1 as dark as air, 0 filled in to epoxy). PSNR against the
+noise-free volume is reported but does not decide: what the filter is for is
+telling glass from epoxy.
+
+% ---------------------------------------------------------------------------
+\section{Baseline}
+
+\subsection{Run time and memory}
+
+On a 64\textsuperscript{3} test scan the original program with all workers
+takes 8--14\,s and 3.9\,GB of memory, about 324\,MB per worker whatever the
+volume size; the brute-force filter needs 26\,MB. With all workers the
+original program spends about 29\,s per million voxels on the second
+machine, which projects to about 10 hours for a $1142\x1142\x1000$ scan, in
+line with the author's 14 hours (log~7.3).
+
+\subsection{Phantom scores}
+
+\Cref{fig:baseline} shows the main result of the baseline: on the fine
+phantom a plain mean along $z$ with a window of 17 slices leaves 0.98\,\% of
+the voxels wrong, the original filter at its best $\sigma$ 1.09\,\%. The
+original filter is best at $\sigma = 16$, above the true 14, because 16 is
+the first value of its table with the larger patch; at about twice the true
+$\sigma$ it treats all patches as alike and becomes a plain average over its
+search cube, with 36\,\% of the voxels wrong. Every setting that classifies
+well removes most of the void contrast, which confirms that air pockets must
+be searched in the unfiltered data (log~7.5).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[name=a, width=0.48\textwidth, height=5.4cm,
+  xlabel={$\sigma$ given to the original filter}, ylabel={Wrong voxels (\%)},
+  ymode=log, ymin=0.7, ymax=50, grid=major, title={\small Original filter}]
+\addplot+[mark=*] coordinates {(8,3.60) (10,2.77) (12,1.85) (14,1.47) (15,1.41) (16,1.09) (17,1.16) (20,1.51) (25,2.36) (30,8.61) (35,36.06)};
+\draw[dashed] (axis cs:14,0.7) -- (axis cs:14,50);
+\end{axis}
+\begin{axis}[at={(a.east)}, anchor=west, xshift=1.2cm, width=0.48\textwidth, height=5.4cm,
+  xlabel={Radius along $z$ (voxels)}, xmode=log, log basis x=2,
+  xtick={1,2,4,8,16,32}, xticklabels={1,2,4,8,16,32},
+  ymode=log, ymin=0.7, ymax=50, grid=major, title={\small Filters along $z$},
+  legend style={font=\small, at={(0.97,0.97)}, anchor=north east}]
+\addplot+[mark=*] coordinates {(1,3.05) (2,1.75) (4,1.20) (8,0.98) (16,1.04) (32,1.99)};
+\addplot+[mark=square*] coordinates {(1,4.50) (2,2.58) (4,1.55) (8,1.18) (16,1.19) (32,2.05)};
+\legend{mean, median}
+\end{axis}
+\end{tikzpicture}
+\caption{Fine phantom, independent noise of true $\sigma=14$ (dashed):
+share of wrongly classified voxels. Unfiltered: 12.05\,\%. The mean along
+$z$ with radius 8 (17 slices) matches the original filter at its best.
+Longer windows get worse because the fibres move sideways over that
+length.}
+\label{fig:baseline}
+\end{figure}
+
+The phantom favours the filters along $z$: its noise was independent from
+voxel to voxel and its fibres perfectly regular. The comparison was
+therefore repeated with realistic noise (\cref{sec:settings}) and is to be
+settled on the real scan at decision point D.
+
+% ---------------------------------------------------------------------------
+\section{Reading, writing and pre-processing scans}
+
+\subsection{Reader and writer}
+
+The program reads a scan folder as the lab delivers it
+(\code{denoiser info}): size, sample type and voxel size from the
+\code{.vgi} file, voxels from the \code{.vol} file found by name, since the
+lab's \code{.vgi} holds a path on the lab's own computer. Files without a
+\code{.vgi} are described by hand (size, type, byte order, header). Any box
+of voxels can be read without reading the rest; positions are 64-bit, so
+files beyond 2\,GB work (log~8).
+
+The writer produces \code{.vol} plus \code{.vgi} in the input's sample type,
+region by region in any order, so a result larger than the memory is filled
+piece by piece. Values are rounded to the nearest count; a value that does
+not fit the type is stored as its limit and counted. The \code{.vgi} file
+it writes holds no path. A full 2.6\,GB scan read and written back in slabs,
+last slab first, is identical to the original byte for byte (log~9).
+
+\subsection{Pre-processing}
+
+\code{denoiser crop} writes a region as a scan of its own, with a record of
+where it came from, so results on a crop can be placed back into the full
+scan. The mapping between stored counts and the working scale 0--255 is
+linear and never clips; all 65\,536 counts return to themselves after
+mapping there and back (log~10).
+
+\subsection{Brightness drift}
+
+\code{denoiser profile} gives the brightness against the distance from the
+axis. Both 5\um{} scans get about 10\,\% (3\,000 counts) brighter from the
+centre to the rim, an offset that lifts dark and bright voxels together,
+nearly flat near the centre and steepest in the outer third, and stronger at
+mid-height than at the ends. It is too slow to disturb the filter (about
+1.4 units on the 0--255 scale over its search radius, against a noise of
+14--17) but too large for one fixed threshold between glass and epoxy
+across a slice. Classification must therefore use levels that follow the
+position (log~10.5). The same kind of drift is present in \code{Sample3}
+(\cref{sec:sample3}).
+
+% ---------------------------------------------------------------------------
+\section{Noise estimate}
+\label{sec:noise}
+
+The filter needs the noise $\sigma$. The earlier script estimated it from
+differences between neighbouring voxels within a slice. \code{denoiser
+noise} reproduces that method exactly and adds estimates from differences
+along $z$, which hardly see material, because the fibres run along $z$.
+
+Two findings changed the picture (log~11):
+
+\begin{itemize}
+\item \textbf{The noise of neighbouring voxels is not independent.}
+  Neighbours share 45\,\% of their noise, voxels two apart 9\,\%, three
+  apart 1\,\%, alike in all directions and in both scans: a property of the
+  reconstruction. Any estimate from direct neighbours therefore reads low;
+  on the 5\um{} scans the earlier method gave about 20\,\% less than the
+  noise.
+\item \textbf{In-slice differences take fibre edges for noise.} On the
+  coarse phantom without any noise the earlier method still reports
+  $\sigma = 14.5$.
+\end{itemize}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth, height=5.2cm,
+  xlabel={Distance along $z$ (voxels)}, ylabel={Estimated $\sigma$ (0--255 scale)},
+  xtick={1,2,3,4,5,6}, ymin=9, ymax=17.5, grid=major,
+  legend pos=south east, legend style={font=\small}]
+\addplot+[mark=*] coordinates {(1,12.14) (2,15.63) (3,16.27) (4,16.38) (5,16.41) (6,16.43)};
+\addplot+[mark=square*] coordinates {(1,10.16) (2,13.08) (3,13.61) (4,13.70) (5,13.72) (6,13.72)};
+\legend{\code{Sample1\_18p15\_5mu}, \code{Sample2\_5mu}}
+\end{axis}
+\end{tikzpicture}
+\caption{Noise estimated from differences between voxels a distance apart
+along $z$. The estimate rises over the first two or three voxels, where
+neighbours share noise, and is level from distance 4: the level is the
+noise.}
+\label{fig:noiselag}
+\end{figure}
+
+\textbf{Decision.} The sigma given to the filter is estimated from
+differences between voxels four apart along $z$ (\sigmaz{} below). On the
+phantoms it is within 1--5\,\% of the true value; on the 5\um{} scans it is
+16.4 and 13.7, on \code{Sample3} about 895 counts. The filter compares
+patches that lie several voxels apart, whose difference contains the full
+noise of both, so this level, not the neighbour value, is the right input.
+
+% ---------------------------------------------------------------------------
+\section{Filter settings for fibre rods}
+\label{sec:settings}
+
+Every choice built into the original program became a setting: patch and
+search radius per axis, $h$, the patch distance as sum or mean, and the
+rational or exponential weight. The phantom got noise shared between
+neighbours as measured (44.6\,\%, 8.9\,\%, 0.9\,\% at distances 1--3), and
+the settings were compared with the brute-force filter (log~12).
+
+\begin{table}[h]
+\centering
+\caption{Fine and coarse phantom with shared noise, true $\sigma=14$.
+Radii are $x\,y\,z$. ``Voids'': share of void contrast left. Times are
+brute-force runs on the second machine (fine phantom).}
+\label{tab:settings}
+\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Filter & Patch / search & Wrong, fine & Wrong, coarse & Voids, fine & Time \\
+\midrule
+None & & 12.03\,\% & 18.3\,\% & 1.05 & \\
+Original table, $\sigma=14$ & 1 1 1 / 10 10 10 & 2.60\,\% & 12.9\,\% & 0.36 & 124\,s \\
+Original table, $\sigma=16$ (its best) & 2 2 2 / 10 10 10 & 1.93\,\% & 9.0\,\% & 0.44 & 413\,s \\
+IPOL variant & 2 2 2 / 10 10 10 & 1.79\,\% & 8.6\,\% & 0.77 & 430\,s \\
+Stretched patch & 1 1 8 / 5 5 20 & 1.39\,\% & 7.8\,\% & 0.55 & 353\,s \\
+\textbf{Column of 17} & \textbf{0 0 8 / 3 3 30} & \textbf{1.32\,\%} & \textbf{7.0\,\%} & 0.42 & 73\,s \\
+Column of 33 & 0 0 16 / 3 3 30 & 1.23\,\% & 7.4\,\% & 0.33 & 142\,s \\
+Mean along $z$, radius 8 & & 1.31\,\% & 7.0\,\% & 0.27 & \\
+Mean along $z$, radius 16 & & 1.26\,\% & 11.5\,\% & 0.14 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+What the numbers say:
+
+\begin{itemize}
+\item \textbf{Shared noise costs the original filter much of its benefit}
+  (1.09\,\% $\to$ 1.93\,\% wrong on the fine phantom). A patch of radius 1 is
+  as large as one blob of shared noise, so blobs look like structure.
+\item \textbf{Length along $z$ is what counts.} Along $z$ the material stays
+  the same over many voxels while the noise is fresh after three, so a
+  patch that is a single column of 17 voxels compares neighbourhoods without
+  noise and without mixing materials. Width across the fibres adds cost and,
+  on the coarse phantom, harm.
+\item \textbf{The column filter does not depend on getting $\sigma$ right}:
+  from $\sigma = 12$ to 16 its result moves between 1.26 and 1.45\,\%,
+  while the original table changes its patch at 15 and fails above 25. It
+  visits $7\x7\x61 = 2\,989$ positions, a third of the original's
+  $21^3 = 9\,261$.
+\item \textbf{The mean along $z$ classifies equally well}; the column
+  filter leaves a smaller error against the noise-free volume and keeps more
+  of the voids. The phantom, with its straight fibres, cannot decide between
+  them.
+\end{itemize}
+
+\textbf{Decision.} The defaults of the new filter for fibre rods are patch
+0\,0\,8, search 3\,3\,30, $h = 0.4\,\sigma$, summed distance and rational
+weight, with $\sigma$ from \sigmaz. The original table stays available.
+
+% ---------------------------------------------------------------------------
+\section{The fast filter and its accuracy}
+
+\subsection{How it works}
+
+For one shift $d$, the squared differences
+$(v(u) - v(u+d))^2$ are the same numbers for all voxels; only the box over
+which they are summed moves. The fast filter (\code{nlmFast}) therefore
+takes one shift at a time: squared differences for a block plus its
+margin, then running sums along $x$, $y$ and $z$ in turn (two additions per
+voxel whatever the patch size; an axis with patch radius 0 is skipped, so
+the column patch needs the $z$ pass only), then weights and weighted sums.
+The volume is cut into cubic blocks, each copied with a margin and shared
+among the threads; shifts run in the order of the brute-force filter and the
+accumulators are in double precision. Unlike the original program's table,
+a running sum here spans at most one block edge plus the patch, which keeps
+its rounding error small (log~13.4).
+
+\subsection{Accuracy}
+
+On five volumes (the two test scans, a 232\textsuperscript{3} crop and the
+two phantoms with shared noise), each with three settings (original table
+at $\sigma$ 10 and 17, rod defaults):
+
+\begin{itemize}
+\item \textbf{Double precision reproduces the brute-force filter exactly}:
+  the largest difference is 0 in all 15 cases. This meets the acceptance
+  rule of phase 1 with no tolerance at all.
+\item \textbf{Single precision is off by at most 0.004} on the 0--255 scale
+  (RMS $\le 4.2\cdot10^{-5}$), at most one count after rounding to 16 bits.
+  The noise is 3\,600--4\,100 counts. The bound depends on the block size,
+  not the volume size.
+\end{itemize}
+
+\textbf{Decision.} Single precision is the default: its error is far below
+anything the classification can see, it is 25--35\,\% faster on larger
+volumes, halves the buffer memory, and is repeatable bit for bit whatever
+the number of threads. Double precision serves the checks against the
+reference, which can then demand a difference of zero.
+
+\subsection{Run time}
+
+\begin{table}[h]
+\centering
+\caption{Run time on the second machine, 232\textsuperscript{3} crop of
+\code{Sample2\_5mu}, all threads.}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Setting & Brute force & Fast, double & Fast, single \\
+\midrule
+Original table, $\sigma=10$ & 625\,s & 598\,s & 402\,s \\
+Original table, $\sigma=17$ & 2\,728\,s & 623\,s & 418\,s \\
+Rod defaults & 373\,s & 144\,s & 106\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The cost no longer grows with the patch size. With the original settings
+the fast filter is not yet faster than the original program with all its
+workers (about 360\,s); its time goes into memory traffic, since the buffers
+of a block exceed the processor cache. Speed work was deferred until
+decision point D shows whether NLM is needed at all (log~13.6, 13.9).
+
+% ---------------------------------------------------------------------------
+\section{First look at \code{Sample3}}
+\label{sec:sample3}
+
+\code{Sample3} arrived after the fast filter was finished. It changed the
+plan: its voxels are 2.5\um, not the 1\um{} planned, it holds the whole rod
+cross-section with air around it, and the bore hole and the air do not give
+a usable dark reference (log~14).
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.72\textwidth]{sample3_slice_overview.png}
+\caption{Slice 1152 of \code{Sample3}, every fourth voxel: the 5.05\,mm rod,
+the 0.98\,mm bore hole near its axis and the air around it. Grey window
+12\,000--22\,000 counts for all slice images in this report.}
+\label{fig:overview}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=0.9\textwidth]{sample3_section_along_axis.png}
+\caption{Section along $z$ through the bore-hole axis, every fourth voxel.
+The fibres run straight along $z$; the ends of the scan are degraded.}
+\label{fig:section}
+\end{figure}
+
+\subsection{The scan}
+
+\begin{table}[h]
+\centering
+\caption{\code{Sample3}.}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Size & $2284\x2284\x2304$ voxels of 2.5\um, $12.0\cdot10^9$ voxels, 24\,GB \\
+Rod & 5.05\,mm (about 2\,020 voxels) \\
+Bore hole & 0.98\,mm (392 voxels), axis at (1144, 1112), 11 voxels from the rod axis \\
+Fibres & 35--40\um, about 15 voxels across, centres about 44\um{} apart, straight along $z$ \\
+Grey levels (smoothed) & bore-hole air about 14\,400, epoxy 15\,550--15\,650, glass 19\,150--19\,350 \\
+Noise & 898 counts per voxel (\sigmaz); neighbours along $z$ share 45\,\% of it \\
+Usable slices & 250--2000 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The fibre diameter seen in the scan, about twice the 20\um{} of the material
+specification, holds over the specification.
+
+\subsection{The damaged rim and the scan ends}
+
+Drilling the bore hole left a rim of mixed material without a fibre pattern
+(\cref{fig:rim}). Measured from the bore-hole axis, the hole edge is at
+radius 196 voxels and normal rod material starts at about 240; the analysis
+excludes everything below radius 260. Below slice about 200 and above about
+2050 the glass peak drops, at the very ends the two material peaks merge,
+and ring artefacts and a bright halo appear (\cref{fig:end}); the analysis
+uses slices 250--2000. The outer 100 voxels of the rod are excluded as well,
+because of the bands next to its surface.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{sample3_borehole_rim.png}
+\caption{The bore hole and its damaged rim at full resolution,
+$600\x600$ voxels of slice 1152.}
+\label{fig:rim}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{sample3_slice_near_end.png}
+\caption{Slice 100, every fourth voxel: ring artefacts and a bright halo
+near the end of the scan.}
+\label{fig:end}
+\end{figure}
+
+\subsection{Air is not a fixed reference; epoxy and glass are}
+
+In smoothed data the bore-hole air brightens by about 270 counts from its
+centre to its edge and by about 330 from the bottom to the top of the scan;
+the air outside the rod differs from it by $-1\,400$ to $+900$ depending on
+position, with a dark band right next to the surface. Neither gives a fixed
+air level. The epoxy and glass peaks of the smoothed histogram, by contrast,
+stay within 100 counts from slice 250 to slice 2000. Across the rod the
+brightness still rises by about 1\,100 counts from the rim of the bore hole
+to the outer surface, the drift seen in the 5\um{} scans.
+
+\textbf{Decision.} Calibration is read from the epoxy and glass peaks per
+slab of slices and per ring around the axis; the air level follows from
+them, and the bore-hole air serves only as a check.
+
+\subsection{Dark voxels in the epoxy}
+
+Epoxy lies only about 1\,150 counts, 1.3 noise units, above the bore-hole
+air. A single epoxy voxel falls below the air level by noise alone with a
+probability of about 10\,\%, which explains why 2.6\,\% of the single voxels
+of the rod are darker than the bore-hole air. After smoothing over
+$3\x3\x17$ voxels, 0.01--0.06\,\% remain in the middle of the scan: small
+spots, elongated along $z$, in epoxy-rich pockets. They are candidates for
+air pockets or reconstruction artefacts; this inspection cannot tell which.
+
+\subsection{The smallest air pocket that can be found}
+\label{sec:smallest}
+
+An air pocket shows as a region whose mean lies below the local epoxy level.
+How fast the noise of a mean falls with the region size was measured in the
+bore hole, which holds only air (\cref{tab:pocket}). Because neighbours
+share noise, a region of $n$ voxels counts as only $n/5$ to $n/14$
+independent ones.
+
+\begin{table}[h]
+\centering
+\caption{Noise of the mean of a cube of voxels, measured in the bore hole
+of \code{Sample3}, slice 1152.}
+\label{tab:pocket}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Cube & Voxels & Noise of the mean & Epoxy--air contrast in noise units & Independent voxels \\
+\midrule
+1 & 1 & 969 & 1.2 & 1 \\
+$3^3$ & 27 & 353 & 3.3 & 7.5 \\
+$5^3$ & 125 & 190 & 6.1 & 26 \\
+$7^3$ & 343 & 130 & 8.9 & 56 \\
+$9^3$ & 729 & 99 & 11.6 & 95 \\
+$11^3$ & 1\,331 & 81 & 14.1 & 142 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The analysis region holds about $4\cdot10^9$ voxels, some $3\cdot10^7$
+regions of $5^3$. For less than one false alarm in ten scans from noise
+alone a region must lie 6 noise units below epoxy; for a pocket of full air
+contrast to be found with 95\,\% certainty, its contrast must be
+$6 + 1.65 \approx 7.7$ units, between the $5^3$ and $7^3$ cubes: a core of
+about 200--350 voxels. Shared noise blurs by about one voxel to each side,
+so only voxels at least one voxel inside the wall reach the air level.
+
+\textbf{Estimate.} A region is labelled an air pocket if its core lies at
+least 6 noise units below the local epoxy level and holds about 200--350
+voxels or more: for a round pocket about 9--11 voxels (25\um) across, for a
+pocket elongated along the fibres about 5 voxels (12\um) across and 25
+(60\um) long. Smaller dark regions are reported as unresolved. Such a pocket
+cannot fit between fibres without pushing them apart, which matches the
+hypothesis that an air pocket worth finding is a clear local cavity. A
+first application to slice 1152 alone found about 80 spots that pass this
+criterion, the darkest at or below the air level: real dark structures,
+whether air or artefact still open. Phase 4 measures the real limit on a
+phantom with cavities of known size.
+
+% ---------------------------------------------------------------------------
+\section{The mean along the fibres}
+
+Since the phantom could not separate the column filter from a plain mean
+along $z$, the mean became a second filter method: every voxel becomes the
+mean of itself and $R$ neighbours above and below it, $2R+1$ slices in all
+(\code{meanAlongZ}, log~15). The sum runs over the slices in fixed order in
+double precision; at the ends of the scan the edge slice is repeated, as in
+the NLM filters. For a region, the neighbours above and below come from the
+scan, so the result equals that of filtering the whole scan and cutting the
+region out. The file version holds only $2R+1$ slices in memory and reads
+every slice once.
+
+\begin{table}[h]
+\centering
+\caption{Mean along $z$ with $R = 8$ (17 slices, 42\um) on \code{Sample3},
+single voxels of slice 1152.}
+\label{tab:zmean}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Raw & Mean along $z$ \\
+\midrule
+Noise in the bore hole (standard deviation) & 976 & 384 \\
+Histogram of the rod & one broad peak & epoxy 15\,650, glass 19\,350 \\
+Glass minus epoxy, in noise units & 3.8 & 9.6 \\
+Epoxy minus bore-hole air, in noise units & 1.3 & 3.3 \\
+Rod voxels darker than the bore-hole air & 2.6\,\% & 0.35\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{fibres_raw_vs_zmean.png}
+\caption{$200\x200$ voxels (0.5\,mm) of slice 1152, raw (left) and after the
+mean along $z$ with $R = 8$ (right).}
+\label{fig:zmean}
+\end{figure}
+
+The whole of \code{Sample3} takes 3\,min\,43\,s on the development machine
+(24\,GB read, 24\,GB written); slice 1152 of the output equals an
+independent box mean of $1\x1\x17$ voxels exactly. Glass and epoxy separate
+cleanly: at 9.6 noise units apart, noise puts a voxel on the wrong side of
+the midpoint about once in a million. Air is still not decided voxel by
+voxel at 3.3 units, so the criterion of \cref{sec:smallest} stays necessary.
+The noise falls by a factor 2.5, not $\sqrt{17} = 4.1$, because neighbouring
+slices share noise. The mean keeps the fibres, which run along $z$, but
+dilutes anything shorter than its window: an air pocket shorter than 42\um{}
+is mixed with epoxy. The filtered scan is therefore used only for the
+material labels, and air pockets are searched in the raw data.
+
+% ---------------------------------------------------------------------------
+\section{One command: \code{denoiser run}}
+
+\code{denoiser run} filters a scan, or a region of it, with either method
+and writes the result as \code{.vol} plus \code{.vgi} and a record of every
+setting (log~16):
+
+\begin{verbatim}
+denoiser run <scan> --out DIR [--roi X0 Y0 Z0 W H D]
+             [--method zmean] [--radius R]
+denoiser run <scan> --out DIR [--roi ...] --method nlm [--sigma S]
+             [--patch PX PY PZ] [--search SX SY SZ] [--h-factor F] [--double]
+\end{verbatim}
+
+The default method is the mean along $z$ with $R = 8$, until decision point
+D. NLM uses the rod defaults of \cref{sec:settings} and estimates $\sigma$
+from the region (\sigmaz) unless it is given; it works on the stored values,
+so $\sigma$ and $h$ are in counts. Options of the other method are refused,
+so a record never lists a setting that had no effect. The record
+\code{run\_record.txt} holds the program version, the full command line,
+the source and region, every setting (for NLM with $\sigma$ and where it
+came from), the output and the run time; repeating a run means running the
+command it records.
+
+\textbf{Scans larger than the memory.} The mean along $z$ streams slices.
+NLM cuts the region into tiles and reads each with a margin of patch plus
+search radius on every side, as far as the scan reaches; only the tile
+itself is filtered. The margin holds the real neighbours, so the result is
+that of filtering the whole scan at once; a test checks this exactly in
+double precision with tiles smaller than the margin.
+
+\begin{table}[h]
+\centering
+\caption{\code{denoiser run} on \code{Sample3}, development machine.}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Run & Voxels & Time \\
+\midrule
+Mean along $z$, $R = 8$, centre cube 512\textsuperscript{3} & $1.3\cdot10^8$ & 7.2\,s \\
+Mean along $z$, $R = 8$, whole scan & $1.2\cdot10^{10}$ & 3\,min\,43\,s \\
+NLM, rod defaults, $256\x256\x128$ in the rod & $8.4\cdot10^6$ & 59.4\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The estimated $\sigma$, 893 counts, agrees with the 898 measured before. At
+7.1\textmu s per voxel NLM would need about 24 hours for the whole scan or
+about 9 hours for the analysis region: usable on regions for the comparison
+at decision point D, not as the routine method unless D finds it necessary.
+
+% ---------------------------------------------------------------------------
+\section{Tests}
+
+\code{make test} runs 60 test cases with 3\,223 checks; all pass on both
+machines, and the build with address and undefined-behaviour checks on the
+second machine reports nothing. Tests were kept to what the goal needs. They
+cover, among others: the reader on the lab's \code{.vgi} text, faulty files
+and regions, and against values computed independently; the writer block by
+block against writing at once, byte for byte; mapping there and back for
+every count; every noise estimator against values worked out by hand and on
+noise with known correlation; the brute-force filter on cases worked out by
+hand and on symmetries; the fast filter against the brute-force filter for
+13 combinations of settings; the region and tile versions against the
+whole-volume filter; and the mean along $z$ against its definition and its
+streaming version against the in-memory one.
+
+% ---------------------------------------------------------------------------
+\section{Conclusions}
+
+\subsection{Phase 1 against its acceptance rule}
+
+The rule was that new code matches the brute-force reference within a
+tight, stated tolerance on the small test volumes, and that the distance
+from the original program is measured and explained. The fast filter
+matches the reference exactly in double precision and to one 16-bit count in
+single precision; the original program's distance is measured
+(\cref{tab:origerror}) and explained by its 32-bit running sums. Every
+intended difference from the original is a documented setting.
+
+\subsection{What phase 1 established}
+
+\begin{enumerate}
+\item A scan as delivered is read, cropped, filtered and written without
+  ImageJ, with one command and a record from which the run can be repeated.
+\item The original program is neither repeatable nor accurate at small
+  $\sigma$; the reference now lives in the repository.
+\item The noise of these scans is shared between neighbouring voxels; it is
+  estimated from differences four voxels apart along $z$.
+\item What helps on fibre rods is averaging along the fibres. A column patch
+  makes NLM independent of $\sigma$ and three times cheaper than the original
+  settings; a plain mean along $z$ classifies equally well on the phantom.
+\item \code{Sample3} resolves single fibres. After the mean along $z$ glass
+  and epoxy are cleanly separated; epoxy and air are not, voxel by voxel.
+\item Air cannot be calibrated from the bore hole or the surrounding air;
+  epoxy and glass give stable levels.
+\item An air pocket can be told from noise only as a group of voxels; the
+  estimate is about 25\um{} across, or 12\um{} across if long along the
+  fibres.
+\end{enumerate}
+
+\subsection{Next}
+
+Phase 4 runs on \code{Sample3}: the analysis region (outside radius 260 of
+the bore hole, the outer 100 voxels of the rod and slices outside 250--2000
+excluded), calibration from epoxy and glass per slab and ring,
+classification with both filter methods, decision point D, the search for
+air pockets in the raw data relative to the local epoxy level, and
+validation on a phantom with the levels and noise of \code{Sample3} and
+cavities of known size. Its report answers the question.
+
+% ---------------------------------------------------------------------------
+\appendix
+\section{Commands}
+
+\begin{verbatim}
+make                      program -> build/denoiser
+make test                 unit tests
+make report               this report -> latex/phase1.pdf
+
+denoiser info    <scan>                       size, type, statistics
+denoiser crop    <scan> --roi X0 Y0 Z0 W H D --out DIR
+denoiser profile <scan> --centre X Y          brightness against radius
+denoiser noise   <scan> --roi X0 Y0 Z0 W H D  noise estimates
+denoiser run     <scan> --out DIR [--roi ...] [--method zmean|nlm] ...
+\end{verbatim}
+
+\code{<scan>} is a scan folder, its \code{.vgi} or its \code{.vol} file;
+\code{denoiser --help} lists every option.
+
+\section{References}
+
+\begin{itemize}
+\item A. Buades, B. Coll, J.-M. Morel: Non-Local Means Denoising. Image
+  Processing On Line 1 (2011).
+\item J. Darbon, A. Cunha, T. F. Chan, S. Osher, G. J. Jensen: Fast
+  nonlocal filtering applied to electron cryomicroscopy. IEEE ISBI 2008.
+\item P. Behnel, T. Wagner: Non-Local Means Denoising, ImageJ plugin, GPL-3.
+\item S. Väisänen: 3D Non-Local Means filter in C++ (2024), the starting
+  point of this code.
+\end{itemize}
+
+\end{document}

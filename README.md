@@ -46,7 +46,6 @@ every test is kept only if it helps to answer it.
 
 | Step | Content | Result |
 |---|---|---|
-| 1.9 | Phase 1 report | `latex/phase1.tex`, PDF |
 | 4.1 | **Look at the data.** Complete the first look of [log chapter 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) with the tools of 4.2–4.3 | Contrast, noise and drift across the scan |
 | 4.2 | **Analysis region** as in section 3; limits settable and recorded, checked on slice images | Region mask |
 | 4.3 | **Calibration** from epoxy and glass, per slab and ring | Local air, epoxy and glass levels |
@@ -67,6 +66,7 @@ make test                 # unit tests
 make test SANITIZE=1      # with address and undefined-behaviour checks (Linux)
 make bruteforce           # reference filter -> build/denoiser_bruteforce
 make remote-test          # tests of the last commit on the second machine
+make report               # phase report -> latex/phase1.pdf, built on the second machine
 ```
 
 ```
@@ -98,7 +98,8 @@ No `-ffast-math`, so results compare between machines.
   machines used; `ORIGINAL_CODE/` and `data/` (except `data/README.txt`)
   stay local.
 - Figures for the reports go to `latex/figures/`, rendered from the scans
-  by `python run/figures.py`.
+  by `python run/figures.py`. Reports are built to PDF on demand with
+  `make report`; the PDFs are not tracked.
 - Licence GPL-3; the code derives from Samuel Väisänen's C++ filter and the
   ImageJ plugin of Behnel and Wagner.
 
@@ -123,3 +124,4 @@ Nothing.
 | — | First look at `Sample3`, plan revised for it | [ch. 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) |
 | 1.7 | Mean along z; report figures | [ch. 15](docs/log.md#15-step-17--the-mean-along-z) |
 | 1.8 | `denoiser run` with both methods and the run record | [ch. 16](docs/log.md#16-step-18--denoiser-run-and-the-run-record) |
+| 1.9 | Phase 1 report, `latex/phase1.tex`; `make report` | [ch. 17](docs/log.md#17-step-19--phase-1-report) |

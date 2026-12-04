@@ -5,7 +5,7 @@
 //
 // Command-line entry point. The commands "info" (step 1.1), "crop" and
 // "profile" (step 1.3) and "noise" (step 1.4) are implemented; "run" is
-// recognised and follows in a later step of phase 1 (README sections 1.6
+// recognised and follows in a later step of phase 1 (docs/log.md sections 1.6
 // and 2.4).
 
 #include <algorithm>
@@ -39,7 +39,7 @@ enum ExitCode {
 
 /// Distance in z, in voxels, of the differences that give the sigma for
 /// scans whose neighbouring voxels have correlated noise. At this distance
-/// the correlation has died out in the scans examined (README chapter 11).
+/// the correlation has died out in the scans examined (docs/log.md chapter 11).
 const int kSigmaDistance = 4;
 
 /**
@@ -483,7 +483,7 @@ int run_profile(std::vector<std::string> words) {
  * sigma values in working-scale and stored units: the earlier method, z
  * neighbours, and z differences kSigmaDistance voxels apart. The last one
  * is the value to use when the noise of neighbouring voxels is correlated
- * (README chapter 11).
+ * (docs/log.md chapter 11).
  *
  * @param words The command-line words after "noise".
  * @return kOk.

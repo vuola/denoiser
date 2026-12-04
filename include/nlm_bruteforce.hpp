@@ -15,7 +15,7 @@
 /// The settings (NlmParams) also hold the choices that the original program
 /// has built in: one radius for all three axes, a patch distance that is not
 /// divided by the patch size, and a rational weight function. Each can be
-/// set differently here (README chapter 12).
+/// set differently here (docs/log.md chapter 12).
 
 #ifndef DENOISER_NLM_BRUTEFORCE_HPP
 #define DENOISER_NLM_BRUTEFORCE_HPP

@@ -2,7 +2,7 @@
 """Make a synthetic glass-fibre rod scan with known noise and known materials.
 
 The phantom imitates a CT scan taken inside a pultruded glass-fibre rod
-(README chapter 5): glass fibres along z in epoxy, an air-filled bore hole
+(docs/log.md chapter 5): glass fibres along z in epoxy, an air-filled bore hole
 along the rod axis, and small air voids in the epoxy. Unlike a real scan it
 comes with the noise-free volume and the true material of every voxel, so a
 filter result can be scored (tests/phantom/score.py).
@@ -39,7 +39,7 @@ distribution. Only integer random numbers and the operations + - * / sqrt are
 used, so the same seed gives the same files on every platform.
 
 With --correlated-noise the noise of nearby voxels is related, as it is in
-the real scans (README chapter 11): the independent noise is averaged with
+the real scans (docs/log.md chapter 11): the independent noise is averaged with
 its neighbours along x, y and z with the weights NOISE_KERNEL and scaled back
 to the requested standard deviation. Voxels 1, 2 and 3 apart along an axis
 then share 44.6 %, 8.9 % and 0.9 % of their noise. The phantom is then named
@@ -77,7 +77,7 @@ NOISE_STD = math.sqrt(NOISE_BYTES * (256 ** 2 - 1) / 12.0)
 # Weights of --correlated-noise along each axis, for the voxels -2 ... +2. The
 # share of noise that voxels k apart have in common is
 # sum(w[i] * w[i + k]) / sum(w[i]^2): 0.446, 0.089, 0.009 for k = 1, 2, 3. The
-# two real scans show 0.45, 0.09 and 0.01 (README section 11.8).
+# two real scans show 0.45, 0.09 and 0.01 (docs/log.md section 11.8).
 NOISE_KERNEL = (0.02, 0.245, 1.0, 0.245, 0.02)
 NOISE_REACH = len(NOISE_KERNEL) // 2
 
@@ -86,7 +86,7 @@ WORK_TO_COUNTS = 65535.0 / 255.0
 
 # Presets. "fine" imitates the coming 1 um scans, "coarse" the present 5 um
 # scans (the same rod seen with five times larger voxels). Grey levels are in
-# 16-bit counts; README section 6.2 explains where they come from.
+# 16-bit counts; docs/log.md section 6.2 explains where they come from.
 PRESETS = {
     "fine": {
         "size": (160, 160, 96), "fibre_diameter": 20.0, "bore_diameter": 40.0,

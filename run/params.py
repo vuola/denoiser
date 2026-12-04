@@ -7,9 +7,9 @@ run/params/<tag>/<name>.csv as soon as they are ready.
 
 Phantoms (made in build/phantom/ if missing), true noise sigma 14:
 
-    coarse, fine          independent noise (as in chapter 7 of the README)
+    coarse, fine          independent noise (as in chapter 7 of docs/log.md)
     coarse_cn, fine_cn    noise shared between neighbours, as in the real
-                          scans (README chapter 11)
+                          scans (docs/log.md chapter 11)
 
 Sets of settings (--sets); unless stated, sigma 14, h = 0.4 * sigma, patch
 radius 1 1 1, search radius 10 10 10, summed distance, rational kernel:
@@ -82,7 +82,7 @@ SETS = {
           variant(normalise=True, kernel="exponential", patch=P2),
           variant(normalise=True),
           variant(kernel="exponential")],
-    # Second round, chosen after the first: see README chapter 12.
+    # Second round, chosen after the first: see docs/log.md chapter 12.
     "E": [variant(patch=(1, 1, 4), search=LONG, h_factor=f) for f in (0.8, 1.6, 3.2)],
     "F": [variant(patch=COLUMN, search=LONG, h_factor=f) for f in (0.8, 1.6, 3.2)],
     "G": [variant(patch=(0, 0, 8), search=LONG), variant(patch=(1, 1, 8), search=LONG),

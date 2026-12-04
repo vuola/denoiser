@@ -13,7 +13,7 @@
 ///     work with.
 ///   - cropScan(): a region of a scan written as a scan of its own.
 ///
-/// The mapping is linear and never clips (README requirement R2): a value
+/// The mapping is linear and never clips (docs/log.md requirement R2): a value
 /// outside the mapped range simply lands outside 0...255, and comes back
 /// unchanged on the way out.
 
@@ -55,7 +55,7 @@ struct IntensityMap {
 
 /// Returns the default mapping for a sample type: the full range of the
 /// type for integers (0...255 for 8 bits, 0...65535 for 16 bits), which is
-/// how the samples of the old workflow were scaled (README section 2.3).
+/// how the samples of the old workflow were scaled (docs/log.md section 2.3).
 /// Float scans are taken to be on the working scale already (0...255).
 /// @param type  the sample type of the scan
 IntensityMap defaultMap(SampleType type);

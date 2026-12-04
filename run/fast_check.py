@@ -18,7 +18,7 @@ present, and the phantoms fine_cn and coarse_cn (made if missing).
 Settings:
     table 10   the original table at sigma 10 (patch 1, search 10)
     table 17   the original table at sigma 17 (patch 2, search 10)
-    rods       the defaults for rods of README section 12.7: sigma 14,
+    rods       the defaults for rods of docs/log.md section 12.7: sigma 14,
                patch 0 0 8, search 3 3 30, h = 0.4 * sigma
 
 Needs "make bruteforce". Intermediate volumes go to build/fast/.

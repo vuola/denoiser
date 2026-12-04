@@ -6,7 +6,7 @@ noisy scan itself shows the starting point. The phantom's noise-free volume,
 labels and grey levels (written by tests/phantom/make_phantom.py) are the
 truth.
 
-What is measured (README requirement R1):
+What is measured (docs/log.md requirement R1):
 
   Error against the noise-free volume
       rmse      root-mean-square error, on the 0...255 scale and in counts

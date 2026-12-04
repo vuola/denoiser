@@ -2,7 +2,7 @@
 """Filter a volume along z only: moving median or moving mean per voxel column.
 
 This is the simple filter used on the rods before this project (ImageJ
-"Median 3D" with radii x = 0, y = 0, z = 16; README section 5.5). It serves as
+"Median 3D" with radii x = 0, y = 0, z = 16; docs/log.md section 5.5). It serves as
 a competitor in the baseline: a Non-Local Means result should beat it.
 
 For every voxel the window is the 2 * radius + 1 voxels above and below it in

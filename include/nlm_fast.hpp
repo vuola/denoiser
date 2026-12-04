@@ -19,7 +19,7 @@
 /// entries, the running sums here never span more than one block edge plus
 /// the patch. In single precision (the default) the result differs from
 /// nlmBruteForce() by at most one count of a 16-bit output; in double
-/// precision it was identical in every case measured (README chapter 13).
+/// precision it was identical in every case measured (docs/log.md chapter 13).
 ///
 /// The output is computed in cubic blocks, each independently and with the
 /// shifts in the fixed order of nlmBruteForce(), so the result does not
@@ -53,7 +53,7 @@ struct NlmFastOptions {
 /// Filters a volume with Non-Local Means.
 ///
 /// The result agrees with nlmBruteForce() for the same settings to within
-/// rounding (README chapter 13 gives the measured difference). Memory use
+/// rounding (docs/log.md chapter 13 gives the measured difference). Memory use
 /// besides input and output is about 16 * (block + 2 * (patch + search))^3
 /// bytes per thread.
 ///

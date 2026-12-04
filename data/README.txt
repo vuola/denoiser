@@ -58,4 +58,4 @@ Sample?_BE255_250x250x250.raw
           These files are no longer needed and can be deleted (239 MB).
 
 The old workflow and the pipeline that replaces it are described in chapter 2
-of the main README.md.
+of docs/log.md.

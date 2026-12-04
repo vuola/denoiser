@@ -8,7 +8,7 @@
 /// The rods are scanned with their axis along z, so "distance from the
 /// axis" is the distance in the x-y plane from a centre point. The profile
 /// shows whether the scan is equally bright at the centre and at the rim
-/// (README requirement R4), where a bore hole or the air around the rod
+/// (docs/log.md requirement R4), where a bore hole or the air around the rod
 /// lies, and where voxels sit at the limits of the value range.
 ///
 /// The voxels are sorted into rings by their distance from the centre:

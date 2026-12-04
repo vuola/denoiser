@@ -10,7 +10,7 @@
 //   sigma   noise standard deviation on the 0...255 scale; patch radius,
 //           search radius and h follow the table of the original program
 //
-// Options, each replacing one choice of that table (README chapter 12):
+// Options, each replacing one choice of that table (docs/log.md chapter 12):
 //   --patch PX PY PZ     patch radius along x, y and z
 //   --search SX SY SZ    search radius along x, y and z
 //   --h-factor F         h = F * sigma
@@ -18,7 +18,7 @@
 //   --kernel K           rational (default) or exponential
 //
 // and options that choose the computation instead of the definition
-// (README chapter 13):
+// (docs/log.md chapter 13):
 //   --fast               the fast filter (src/nlm_fast.cpp)
 //   --single             with --fast: distances in single precision (default)
 //   --double             with --fast: distances in double precision

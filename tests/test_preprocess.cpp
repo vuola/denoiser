@@ -119,7 +119,7 @@ TEST_CASE("IntensityMap: bad ranges are refused") {
 TEST_CASE("centredCube") {
     // The 250-voxel cube of the old workflow in a 1142 x 1142 x 1000 scan
     // starts at (446, 446, 375). The old macro started z at 374 because
-    // ImageJ counts slices from 1 (README section 2.3).
+    // ImageJ counts slices from 1 (docs/log.md section 2.3).
     const Region old = denoiser::centredCube(VolumeSize{1142, 1142, 1000}, 250);
     CHECK(old.x0 == 446);
     CHECK(old.y0 == 446);

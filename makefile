@@ -19,7 +19,7 @@
 
 CXX      := g++
 # No -march=native and no -ffast-math: results must be comparable between
-# machines (README section 1.4).
+# machines (docs/log.md section 1.4).
 CXXFLAGS := -O2 -std=c++17 -Wall -Wextra -Iinclude
 OPENMP   := -fopenmp
 BUILD    := build
@@ -81,7 +81,7 @@ $(BUILD)/%.o: %.cpp
 
 # The original filter, compiled without any change to its source. It needs
 # C++20 and uses std::thread. The source is local reference material that is
-# not in git (README section 1.3); the target fails if the file is absent.
+# not in git (docs/log.md section 1.3); the target fails if the file is absent.
 #
 # Two programs are built from the same source:
 #   denoiser_reference     as the author built it: (processors - 1) workers;

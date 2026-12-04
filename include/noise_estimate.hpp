@@ -7,7 +7,7 @@
 ///
 /// The filter needs sigma: it sets the patch size, the search size and the
 /// smoothing strength. This file reproduces the method of the earlier script
-/// `estimate_noise.py` (README section 2.2), so that old and new runs use the
+/// `estimate_noise.py` (docs/log.md section 2.2), so that old and new runs use the
 /// same number, and adds two estimators that use differences along z.
 ///
 /// A number of slices, evenly spread over the depth, is examined. Each slice

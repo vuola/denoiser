@@ -14,7 +14,7 @@ namespace denoiser {
  * @brief Version of the program.
  *
  * The number is "major.minor.patch". Major and minor follow the project
- * step that the code implements (README section 1.6); for example "0.1.0"
+ * step that the code implements (docs/log.md section 1.6); for example "0.1.0"
  * is step 0.1.
  *
  * @return The version as text, e.g. "0.1.0". Never empty.

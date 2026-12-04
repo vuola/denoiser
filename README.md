@@ -21,6 +21,7 @@ completed.
 | 11 | Step 1.4: noise estimate, and the noise of the present scans | Done, committed |
 | 12 | Step 1.5: filter settings, and which of them suit fibre rods | Done, committed |
 | 13 | Step 1.6: the fast filter and its accuracy | Done, committed |
+| 14 | `Sample3`: first look at the new scan, and plan changes | Reviewed; plan changes applied, not committed |
 
 ---
 
@@ -148,17 +149,23 @@ and the source files credit both.
 classified glass and epoxy as well as the best Non-Local Means setting
 (section 12.1); the gain over the original filter came from averaging along
 the fibre direction, not from the non-local weighting. Whether NLM is needed
-can only be decided on real 1 µm scans, where single fibres are resolved.
-Until then, work that is useful whichever filter wins goes first, and the
-speed work for NLM waits:
+can only be decided on a scan where single fibres are resolved.
+
+**Revised again after the first look at `Sample3` (chapter 14).** No further
+scans will come; the analysis uses `Sample3` at 2.5 µm, where the fibres are
+resolved with about 15 voxels. The end goal is one question: **are there air
+bubbles in the epoxy?** Every step, and every test, is kept only if it
+contributes to answering it (decided in the review of chapter 14). The
+order of work:
 
 1. Phase 1 finishes with the mean along z as a second filter method (step
-   1.7), `denoiser run` offering both methods (step 1.8) and the report
-   (step 1.9).
-2. Phase 4 starts on the phantom and the 5 µm scans (steps 4.1–4.5), so
-   that the classification exists when the 1 µm data arrives.
-3. **Decision point D** when the first 1 µm scan is available: NLM or the
-   mean along z, from the measurements listed below.
+   1.7), `denoiser run` offering both methods (step 1.8), both streaming
+   the volume in slabs along z, and the report (step 1.9).
+2. Phase 4 on `Sample3`: analysis region, calibration from epoxy and glass,
+   classification, and the search for air pockets (steps 4.1–4.7).
+3. **Decision point D** on `Sample3`: NLM or the mean along z, from the
+   measurements listed below; it is taken with the classification of step
+   4.4.
 4. Then phase 2 (refactoring and tests of the methods kept), and the speed
    work and GPU versions of phase 5 only if D keeps NLM.
 
@@ -184,7 +191,7 @@ refer to it as step 1.7 mean step 5.1.
 | 1.4 | **Noise estimate.** Sigma estimated from the data with the method of `estimate_noise.py`, or given by hand | Replaces `estimate_noise.py` |
 | 1.5 | **Filter parameters.** Patch radius and search radius settable separately for x, y and z (R5), `h` settable; the sigma table with its cubes stays as the default. Patch-size normalisation and kernel selectable: original behaviour or as in the IPOL paper | Deviations from the papers become explicit choices |
 | 1.6 | **Fast filter and numerical accuracy.** The filter computed with running sums, for all settings of step 1.5, checked against the brute-force filter in double and single precision (scope extended in the review of step 1.5, section 12.9) | Tested accuracy statement |
-| 1.7 | **Mean along z.** A filter method that averages each voxel with its neighbours along the fibre direction over a settable radius (section 12.5), checked against a brute-force version and on the phantom | Second filter method, fast |
+| 1.7 | **Mean along z.** A filter method that averages each voxel with its neighbours along the fibre direction over a settable radius (section 12.5), checked against a brute-force version. Reads and writes the volume in slabs along z, because `Sample3` (24 GB, 48 GB as floats) does not fit in memory | Second filter method, fast |
 | 1.8 | **One-command run and run record.** `denoiser run <scan folder>` chains steps 1.1–1.5 and the filter, with the method (NLM or mean along z) as a setting, and writes a record of every setting next to the output | The pipeline of chapter 2 |
 | 1.9 | Phase 1 report | `latex/phase1.tex`, PDF |
 
@@ -197,15 +204,15 @@ listed and justified.
 
 #### Decision point D — NLM or mean along z
 
-Added in the review of step 1.6. Taken when the first 1 µm scan is
-available, from:
+Added in the review of step 1.6; taken on `Sample3` (review of chapter 14),
+from:
 
 - **Fibre drift.** Single fibres followed along z: how far a fibre moves
   sideways over the length of the averaging column, against the fibre
   diameter. Small drift favours the mean along z.
-- **Noise at 1 µm.** Sigma and the correlation between neighbours (methods
-  of step 1.4); the defaults of steps 1.4 and 1.5 are checked on it, and the
-  column length is set anew in voxels.
+- **Noise of `Sample3`.** Sigma 898 counts, 45 % shared between z
+  neighbours (section 14.6); the column length of the filters is set anew
+  in voxels for fibres about 15 voxels thick.
 - **Classification with both methods** (phase 4): glass, epoxy and air
   fractions, and how they differ, overall and near fibre edges and the rod
   surface.
@@ -213,10 +220,10 @@ available, from:
   density of the rod (weighing in air and in water, ASTM D792) or from the
   datasheet of the rod supplier.
 
-If both methods give the same fractions within the uncertainty of that
-reference, the mean along z becomes the default and phase 5 is dropped. If
-possible, the first 1 µm scan covers a rod that also has a 5 µm scan, and a
-short pilot scan comes before the full scans.
+- **Air pockets found** (step 4.5) with both methods: the same list, or not.
+
+If both methods give the same fractions and the same air pockets, the mean
+along z becomes the default and phase 5 is dropped.
 
 #### Phase 2 — Refactor for readability, tests and GPU replacement
 
@@ -241,19 +248,20 @@ backend interface of step 2.5 is needed only if phase 5 goes ahead.
 
 #### Phase 4 — Material classification and bubble analysis
 
-Added after the review of the research objectives (chapter 5). Moved ahead
-of phase 2 in the review of step 1.6: steps 4.1–4.5 are developed on the
-phantom and the 5 µm scans, and repeated on the 1 µm data for decision point
-D. The steps are an outline and are detailed when phase 1 ends.
+Added after the review of the research objectives (chapter 5). Rewritten in
+the review of chapter 14: everything runs on `Sample3`; air is calibrated
+from the materials, not from the bore hole; the search looks for air
+pockets as clear local cavities.
 
 | Step | Content | Result |
 |---|---|---|
-| 4.1 | **Look at the data.** Histograms of the raw and the filtered volume, brightness against distance from the rod axis, values in the bore hole and in the air outside the rod | Numbers for contrast, noise and drift |
-| 4.2 | **Classification.** Label every voxel as glass, epoxy or air from the filtered volume, with either filter method. Output: a label volume as `.vol` plus `.vgi` | Label volume; scored on the phantom; glass fraction for comparison with the density |
-| 4.3 | **Masks.** Epoxy mask shrunk away from fibre edges by a settable number of voxels; reference region inside the bore hole | Voxel sets for step 4.4 |
-| 4.4 | **Bubble search in the raw data.** Raw values of the masked epoxy voxels compared with the epoxy level and with the air level from the bore hole; connected groups of low voxels listed with position, size, mean value and significance | Candidate list and a record of the settings |
-| 4.5 | **Validation.** Phantom with voids of known size and position: share found against void size, false alarms per volume | Smallest bubble size that can be found reliably |
-| 4.6 | Phase 4 report | `latex/phase4.tex`, PDF |
+| 4.1 | **Look at the data.** Done in chapter 14 for the first part; completed with the tools of 4.2 and 4.3 | Numbers for contrast, noise and drift |
+| 4.2 | **Analysis region.** Excludes the bore hole and its damaged rim (radius below 260 voxels from the bore-hole axis), the outer surface band of the rod (outer 100 voxels) and the scan ends (slices below 250 and above 2000). Limits settable and written to the run record; the provisional values are checked on slice images | Region mask; used by every later step |
+| 4.3 | **Calibration.** Epoxy and glass levels from the peaks of the smoothed histogram, per slab of slices and per ring around the axis; the air level follows from them and is checked against the bore hole | Local epoxy, glass and air levels across the scan |
+| 4.4 | **Classification.** Label every voxel in the region as glass, epoxy or air from the filtered volume and the local levels, with either filter method. Output: a label volume as `.vol` plus `.vgi` | Label volume; glass fraction; input to decision point D |
+| 4.5 | **Search for air pockets in the raw data.** An air pocket is a clear local cavity: a connected region darker than the local epoxy level, large enough that its mean is significantly below epoxy and its core reaches the air level (section 14.10). Smaller dark dots are reported as unresolved, not as air pockets. Candidates are listed with position, size, shape, mean value and significance, and checked on slice images | List of air pockets, and the answer to the end goal |
+| 4.6 | **Validation.** Phantom with the levels and noise of `Sample3` and cavities of known size and position: share found against size, false alarms per volume | The smallest air pocket found reliably, compared with the estimate of section 14.10 |
+| 4.7 | Phase 4 report | `latex/phase4.tex`, PDF |
 
 #### Phase 5 — Speed of NLM and GPU versions
 
@@ -262,7 +270,7 @@ Only if decision point D keeps NLM (revised in the review of step 1.6).
 | Step | Content | Result |
 |---|---|---|
 | 5.1 | **Speed and memory on the CPU** (formerly step 1.7). Buffers that fit the processor cache, threads within a block, symmetric shifts, block I/O; starting points in section 13.9 | Benchmark table against the baseline |
-| 5.2 | **GPU versions.** Added because a 1 µm scan is about three times the present size (section 5.6, requirement R9). The subfunctions of phase 2 are replaced one at a time by CUDA versions on the second machine, each checked against the CPU reference with the comparison tool of step 2.4. The volume is processed block by block, so it need not fit in GPU memory | Run time of a 1 µm scan |
+| 5.2 | **GPU versions.** Added because the scans grew far beyond the 5 µm ones (`Sample3`: 12 × 10⁹ voxels, chapter 14). The subfunctions of phase 2 are replaced one at a time by CUDA versions on the second machine, each checked against the CPU reference with the comparison tool of step 2.4. The volume is processed block by block, so it need not fit in GPU memory | Run time of a 1 µm scan |
 | 5.3 | Phase 5 report | `latex/phase5.tex`, PDF |
 
 ### 1.7 Risks
@@ -274,9 +282,11 @@ Only if decision point D keeps NLM (revised in the review of step 1.6).
 | Optimisation changes results unnoticed | Brute-force results on the small test volumes checked in every step |
 | Float results differ between compilers and platforms | Tolerances defined in step 2.4, no unsafe math flags |
 | Readable reference becomes too slow for full volumes | Phase 1 optimised path kept as a second backend |
-| The 5 µm scans resolve a fibre with only 4 voxels, so they say little about how the filter behaves on 1 µm data | The phantom imitates the 1 µm case; defaults are reviewed when the first 1 µm scan arrives |
+| The 5 µm scans resolve a fibre with only 4 voxels, so they say little about how the filter behaves on finer scans | Resolved: `Sample3` at 2.5 µm resolves fibres with about 15 voxels; defaults are reviewed on it (chapter 14) |
 | The filter removes or blurs the small bubbles that are the target | Bubbles are searched in the raw data; the filtered volume is used only for the material labels (section 5.2) |
-| The mean along z blurs fibres that wander, which the phantom with its straight fibres cannot show | Fibre drift is measured on the first 1 µm scan (decision point D); NLM stays available as the fallback |
+| The mean along z blurs fibres that wander, which the phantom with its straight fibres cannot show | Fibre drift is measured on `Sample3` (decision point D); NLM stays available as the fallback |
+| Reconstruction artefacts (dark streaks between dense regions, edge bands) are taken for air pockets | Analysis region excludes surface and scan ends; air pockets must be clear cavities of a minimum size (section 14.10); every candidate is checked on slice images; the rate of candidates in the middle of the scan is compared with that near the ends |
+| The bore hole and the surrounding air do not give a fixed air level | Calibration from the epoxy and glass peaks (step 4.3) |
 | No independent measurement of the glass fraction | Density of the rod by weighing in air and in water, or the datasheet of the supplier (decision point D) |
 
 ### 1.8 Decisions from the plan review
@@ -289,7 +299,8 @@ Only if decision point D keeps NLM (revised in the review of step 1.6).
 | 4 | GPU family | NVIDIA/CUDA |
 | 5 | LaTeX | Revised: TeX Live on the second machine replaces MiKTeX on the Windows PC |
 | 6 | Original code and emails | Removed from the remote repository; `ORIGINAL_CODE` is local only |
-| 7 | Speed work for NLM before knowing whether NLM is needed (review of step 1.6) | Deferred: mean along z and `denoiser run` first, phase 4 ahead of phase 2, decision point D on the first 1 µm scan; speed and GPU work (phase 5) only if NLM is kept. See section 1.6 |
+| 7 | Speed work for NLM before knowing whether NLM is needed (review of step 1.6) | Deferred: mean along z and `denoiser run` first, phase 4 ahead of phase 2, decision point D; speed and GPU work (phase 5) only if NLM is kept. See section 1.6 |
+| 8 | Data and goal after the first look at `Sample3` (review of chapter 14) | No further scans; analysis at 2.5 µm on `Sample3`. Calibration from epoxy and glass; analysis region excludes bore hole and rim, surface band and scan ends; air pockets searched as clear local cavities relative to the local epoxy level; volumes streamed in slabs; only tests that serve the question "are there air bubbles in the epoxy?". See chapter 14 |
 
 **Decision for question 3 (approved).** Keep the behaviour of the original code
 (which is also the behaviour of the ImageJ plugin) as the default through
@@ -318,7 +329,9 @@ comparison shows a clear gain, and you decide on the basis of those numbers.
 3. ~~Geometry of the coming 1 µm scan.~~ Answered: a region inside the rod,
    up to three times the present voxel count. Section 5.6 recommends
    2000 × 2000 × 975 voxels and lists three points to settle with the CT lab.
-   The bore hole is 900 µm in diameter (confirmed).
+   The bore hole is 900 µm in diameter (confirmed). Superseded: the hole
+   was not drilled to a precise size; in `Sample3` it measures 0.98 mm,
+   and the measured size holds (section 14.8).
 
 ---
 
@@ -711,6 +724,14 @@ and not tracked, is proposed for step 0.4.
 Status: reviewed and approved. This chapter records
 what the filter is for and what follows from it for the plan of section 1.6.
 
+**Updated after `Sample3` (chapter 14).** The planned 1 µm scan will not
+come. The scan to analyse is `Sample3`: 2.5 µm voxels, 2284 × 2284 × 2304,
+the whole rod with air around it. Its fibres measure about 35–40 µm, not
+20 µm, so they are about 15 voxels thick, close to the fine phantom. The
+bore hole is not used as the air reference (section 14.4). Sections 5.1 and
+5.6 below keep the original planning figures; where they differ, chapter 14
+holds.
+
 ### 5.1 The measurement task
 
 The samples are pultruded glass-fibre rods: glass fibres running along the
@@ -719,11 +740,11 @@ holds small air bubbles.
 
 | Property | Value | Source |
 |---|---|---|
-| Fibre diameter | about 20 µm | Project owner |
+| Fibre diameter | Planned: about 20 µm. Measured in `Sample3`: about 35–40 µm; the material specification is wrong here, and the scan with its stated voxel size holds (chapter 14) | Project owner; measured |
 | Glass share of the volume | about 60 % (datasheet: more than 60 %) | Project owner, supplier datasheet |
 | Fibre direction | Along the scan's z axis. Fibre positions drift sideways from slice to slice and form gently twisted, rope-like bundles; no sharp bends | Project owner, from the 5 µm scans |
 | Earlier experience | A median filter along z over 33 voxels (165 µm), with no window in x and y, improved the contrast of the 5 µm scans clearly | Project owner; parameters from the macros in `data/macros` (section 5.5) |
-| Coming scans | 1 µm voxels; rod turned down from 18.15 mm to 5 mm diameter; a hole drilled along the axis as an air reference; scanned region inside the rod, up to three times the present voxel count | Project owner; see section 5.6 |
+| Coming scans | Planned: 1 µm voxels. Delivered: `Sample3`, 2.5 µm voxels, rod turned down to 5 mm diameter with a bore hole of about 1 mm along the axis, whole rod in the field of view; no further scans | Project owner; chapter 14 |
 
 What these numbers mean in voxels, assuming evenly spaced fibres:
 
@@ -765,7 +786,7 @@ volume is therefore used only to decide where the epoxy is.
 | R5 | Search radius and patch radius are settable per axis | Section 5.5 | Step 1.5 |
 | R6 | The epoxy mask can be shrunk by a settable number of voxels | A voxel on a fibre edge holds part glass and part epoxy and reads like "unusual epoxy", just as a bubble edge does | Step 4.3 |
 | R7 | The bubble search states the smallest bubble it can find reliably | A bubble of N voxels stands out by contrast × √N / noise. Contrast comes from the bore hole, noise from the raw epoxy voxels. Single-voxel bubbles will probably stay below the limit | Steps 4.4, 4.5 |
-| R8 | Filter defaults are reviewed on the first 1 µm scan | Radii are in voxels; structures are five times larger in voxels than in the scans used so far | Steps 1.5, 1.8 |
+| R8 | Filter defaults are reviewed on `Sample3` (originally: on the first 1 µm scan) | Radii are in voxels; structures are five times larger in voxels than in the scans used so far | Steps 1.5, 1.8 |
 | R9 | A scan of 3.9 × 10⁹ voxels (three times the present size) is filtered in a practical time, block by block, on a GPU with less memory than the scan | Section 5.6 | Step 1.7, phase 2, phase 5 |
 
 ### 5.4 The phantom of step 0.3
@@ -2711,3 +2732,286 @@ of it the brute-force filter on the 232³ crop).
   bottleneck. If step 1.7 makes the buffers fit the cache, the gap may
   shrink; the default stays single either way, since it costs nothing in
   accuracy that matters.
+
+## 14. Sample3 — first look at the new scan, and plan changes
+
+Status: **reviewed; the plan changes of section 14.9 are applied to
+section 1.6; not committed.**
+
+A new scan, `Sample3`, arrived after step 1.6. The project owner noted on
+first sight: the voxel size is about 2.5 µm, not 1 µm; the scan is larger
+than planned; drilling the bore hole damaged a rim of material around it,
+which is to be excluded; the bore hole and the air around the rod are not as
+dark as expected, and some voxels inside the epoxy are darker still, so
+neither can serve directly as the air reference. This chapter checks these
+points with measurements and proposes what changes in the plan.
+
+The measurements used `denoiser info`, `noise` and `profile`, and short
+throwaway scripts for slice images and smoothed statistics. Smoothed values
+are box means of 3 × 3 × 17 voxels (x, y, z), the mean along z of the column
+filter in section 12.7 with a little width added. The scan itself stays
+local, as all of `data/`.
+
+### 14.1 Main results
+
+1. **The scan is 2284 × 2284 × 2304 voxels of 2.5 µm, 24 GB**: three times
+   the voxel count planned for a 1 µm scan, holding the whole rod cross
+   section with air around it. The rod measures 5.05 mm, the bore hole
+   0.98 mm, both consistent with the stated voxel size.
+2. **Fibres are resolved and run straight along z.** Neighbouring fibre
+   centres are about 17–18 voxels (44 µm) apart, so the fibres are about
+   14–16 voxels thick, which is about twice the 20 µm assumed so far
+   (section 5.1). In sections along z the fibres show no visible sideways
+   drift. This scan can already answer decision point D.
+3. **The damaged rim is about 45 voxels (110 µm) wide.** Measured from the
+   bore-hole axis, the hole edge is at radius 196 voxels and normal rod
+   material starts at about 240. In between the material is mixed and has
+   no clear fibre pattern.
+4. **Air is not a usable fixed reference, confirmed.** In the smoothed data,
+   the bore-hole air is 14 250 at its centre and 14 520 at its edge, and
+   rises from 14 400 at the bottom of the scan to 14 730 at the top. The air
+   outside the rod ranges from 13 400 to 15 300 depending on position and
+   slice, with a dark band right next to the rod surface.
+5. **Epoxy and glass are a stable reference.** The smoothed histogram of the
+   rod has two clear peaks, epoxy at 15 550–15 650 and glass at
+   19 150–19 350, the same within 100 counts from slice 250 to slice 2000.
+6. **Most of the dark voxels in the epoxy are noise.** The noise is about
+   900 counts per voxel, while epoxy lies only about 1 150 above the
+   bore-hole air. Of the single voxels in the rod, 2.6 % are darker than the
+   bore-hole air; after smoothing, 0.01–0.06 % remain in the middle of the
+   scan, in small spots that
+   are elongated along z and sit in epoxy-rich pockets. They are bubble
+   candidates, or artefacts; this inspection cannot tell which.
+7. **The ends of the scan are degraded.** Below slice about 200 and above
+   slice about 2050 the glass peak drops, at the very ends the two peaks
+   merge, and dark voxels become far more frequent (1–6 % after
+   smoothing).
+
+### 14.2 The scan
+
+| Property | Planned (section 5.6) | `Sample3` |
+|---|---|---|
+| Voxel size | 1 µm | 2.5 µm (`.vgi`) |
+| Size | about 2000 × 2000 × 975 | 2284 × 2284 × 2304 |
+| Voxels | 3.9 × 10⁹ | 12.0 × 10⁹ |
+| `.vol` file | 7.8 GB | 24.0 GB |
+| Field of view | region inside the rod | whole rod, with air around it |
+| Rod diameter | 5 mm | about 2 020 voxels = 5.05 mm |
+| Bore hole diameter | 900 µm | about 392 voxels = 0.98 mm |
+| Bore-hole axis | | (1144, 1112), 11 voxels from the rod axis (1152, 1105) |
+| Fibre centre spacing | about 25 µm | about 17–18 voxels = 44 µm |
+| Fibre diameter | about 20 µm | about 14–16 voxels = 35–40 µm (by eye; the scan holds, section 14.8) |
+| Glass share | about 60 % (datasheet: over 60 %) | about 73 % above the midpoint between the peaks (rough, see 14.5) |
+| Sample type | 16-bit unsigned | the same, values about 11 000–23 000 |
+
+`denoiser info` reads the scan unchanged (45 s for the 24 GB on the
+development machine).
+
+### 14.3 The damaged rim around the bore hole
+
+Mean and median of all voxels in rings around the bore-hole axis, slices
+1100–1199, rings 8 voxels wide:
+
+| Radius (voxels) | 0–184 | 192 | 200 | 208 | 216–232 | 240–264 | 272–400 | 600 | 960 |
+|---|---|---|---|---|---|---|---|---|---|
+| Mean | 14 250–14 520 | 14 770 | 15 820 | 17 010 | 17 180–17 290 | 17 570–17 700 | 17 850–18 040 | 18 240 | 18 980 |
+| Median | | 14 680 | 15 690 | 16 860 | 17 080–17 250 | 17 880–18 050 | 18 210–18 400 | 18 580 | 19 390 |
+
+Inside the rim (radius 200–232) the median lies below the mean, the reverse
+of normal rod material, where the many glass voxels pull the median up. The
+fibre pattern is missing there in the slice images. From radius 240 the
+histogram is that of normal rod. Proposed exclusion: radius below 260 voxels
+from the bore-hole axis, which keeps a margin of 20 voxels (50 µm) beyond
+the visible damage.
+
+### 14.4 Air in and around the rod
+
+Smoothed values, slices across the scan:
+
+| Slice | Bore-hole air (mean ± sd) | Air next to the rod (20–80 voxels out) | Air further out (80–200 out) |
+|---|---|---|---|
+| 150 | 14 411 ± 211 | 13 913 | 14 723 |
+| 400 | 14 411 ± 196 | 14 771 | 15 295 |
+| 1152 | 14 370 ± 206 | 14 651 | 15 242 |
+| 1600 | 14 538 ± 274 | 14 647 | 15 224 |
+| 2000 | 14 734 ± 200 | 14 427 | 14 641 |
+| 2100 | 14 730 ± 194 | 13 370 | 14 474 |
+
+Within the bore hole the air brightens by about 270 from the axis to the
+edge, and between the bottom and the top of the scan by about 330. The air
+outside differs from the bore-hole air by −1 400 to +900, depending on the
+distance from the rod and the slice. Both are typical of the reconstruction
+rather than of the material: an offset that is not zero, a drift with
+radius, and dark and bright bands at strong edges. So the owner's
+observation holds: neither region gives a fixed air level.
+
+### 14.5 Epoxy and glass as the reference
+
+Peaks of the smoothed histogram of the rod, outside the rim and away from
+the surface:
+
+| Slice | 150 | 250 | 300 | 400 | 700 | 1152 | 1600 | 1900 | 2000 | 2100 | 2240 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Epoxy | 15 550 | 15 650 | 15 650 | 15 650 | 15 550 | 15 550 | 15 550 | 15 650 | 15 650 | 15 550 | — |
+| Glass | 18 050 | 19 350 | 19 350 | 19 350 | 19 350 | 19 350 | 19 250 | 19 150 | 19 150 | 18 850 | 17 050 (one peak) |
+
+Across the rod the brightness still rises by about 1 100 counts from the
+rim of the bore hole to the outer surface, about half of it in the outer
+200 voxels (mean 17 900 at radius 280, 18 410 at 800, 18 980 at 960). This is
+the drift of section 10.5 again; within each ring the two peaks are where
+a calibration can be read.
+
+The share of rod voxels above the midpoint between the peaks (17 450) is
+72.5–73.2 % in slices 400, 1152 and 1900. This is a rough number: the box
+smoothing widens glass into epoxy at every fibre edge, and the midpoint
+threshold ignores the drift.
+
+### 14.6 Noise and the dark voxels in the epoxy
+
+`denoiser noise` on a block of 400 × 400 × 300 voxels in the rod (first
+voxel 1400 900 1000): sigma 898 counts (3.49 on the 0–255 scale) from z
+differences 4 apart; neighbours along z share 45 % of their noise, the same
+as in the 5 µm scans (section 11.8).
+
+| | Contrast to air | In units of the noise |
+|---|---|---|
+| Glass | about 4 900 | 5.4 |
+| Epoxy | about 1 150 | 1.3 |
+
+A single epoxy voxel falls below the air level by noise alone with a
+probability of about 10 %. That explains the 2.6 % of dark single voxels in
+the rod. After smoothing over 3 × 3 × 17 voxels, 0.014–0.055 % of the rod
+voxels stay below the bore-hole air in slices 300–1600, and 0.2–0.26 % in
+slices 1900–2000. The darkest of them form spots of a few voxels across,
+elongated along z, in epoxy-rich pockets. Whether these are bubbles or
+artefacts (dark streaks between dense regions are a known reconstruction
+artefact) is a question for phase 4.
+
+What this means for the bubble search: a bubble is only visible as a group
+of voxels. To stand out by 5 times the noise of its mean, a bubble of air
+in epoxy must average about 15 independent voxels; with the correlated
+noise, about 30–40 voxels, a sphere of about 10 µm. This is an estimate for
+planning; step 4.5 measures it on the phantom.
+
+### 14.7 Proposed changes to the plan
+
+| # | Change | Reason | Where |
+|---|---|---|---|
+| P1 | **Decision point D on `Sample3`**, not on a future 1 µm scan | Fibres are resolved with 14–16 voxels and run straight; the 1 µm scan may not come | Section 1.6 |
+| P2 | **Calibration from epoxy and glass**, read from the histogram peaks per slab of slices and per ring around the axis; the bore-hole air only as a check | Air drifts by several hundred counts within the bore hole and differs by up to 1 400 outside; the material peaks are stable | Step 4.3 (new content), decision point D |
+| P3 | **Analysis region**: excludes the bore hole and its rim (radius below 260 voxels from the bore-hole axis), the outer surface band of the rod (outer 100 voxels, provisionally), and the scan ends (slices below 250 and above 2000, provisionally). Settable, written to the run record | The rim is damaged material; surface and ends carry reconstruction artefacts | New step 4.2, before classification; used by noise estimate, histograms, classification and bubble search |
+| P4 | **Bubble search relative to the local epoxy level**, with a significance test against correlated noise, instead of against the air of the bore hole | Epoxy lies only 1.3 noise units above air, and the air level is not fixed | Step 4.5 (formerly 4.4) |
+| P5 | **Phantom with the levels of `Sample3`**: air, epoxy and glass at the measured levels, noise of 900 counts with 45 % shared between z neighbours, fibres 15 voxels thick, optionally a damaged rim and a brightness drift | The phantom must have the contrast of the real scan, especially the low epoxy-to-air contrast | Step 4.6 (validation) |
+| P6 | **Volumes are streamed in slabs along z** by the mean along z and by `denoiser run` | 24 GB of 16-bit data are 48 GB as floats, more than the development machine holds | Steps 1.7, 1.8 |
+| P7 | **Test crops of `Sample3`**: a 64³ crop of normal rod and one across the rim, tracked in `tests/data/` | Tests and checks on the current data, as for the 5 µm scans | Step 1.7 |
+| P8 | **Section 5 updated**: voxel size, scan size, fibre size and the role of the bore hole | The assumptions there no longer hold | Chapter 5, after review |
+
+Phase 4 would then read:
+
+| Step | Content |
+|---|---|
+| 4.1 | Look at the data: partly done in this chapter, completed with the tools of 4.2–4.3 |
+| 4.2 | **Analysis region** (P3) |
+| 4.3 | **Calibration** from epoxy and glass per slab and ring (P2) |
+| 4.4 | **Classification** into glass, epoxy, air, with either filter method |
+| 4.5 | **Bubble search** in the raw data, relative to the local epoxy level (P4) |
+| 4.6 | **Validation** on the phantom with the levels of `Sample3` (P5) |
+| 4.7 | Phase 4 report |
+
+Run time, for scale: the NLM filter with the rod defaults would need about
+28 hours for the whole of `Sample3` on the development machine at the speed
+of section 13.6 (about 10 hours within the analysis region). The mean along
+z is limited by reading the file, a few minutes. This supports the order
+decided after step 1.6: mean along z and `denoiser run` first, speed work
+for NLM only if decision point D keeps it.
+
+### 14.8 Questions to the project owner
+
+1. ~~Fibre diameter of this rod.~~ Answered: the material specification
+   is wrong for this rod. The voxel size of the `.vgi` file and what the
+   scan shows hold: fibres of about 35–40 µm, 14–16 voxels.
+2. ~~Are 1 µm scans still planned?~~ Answered: no further scans; the
+   analysis uses `Sample3` (section 14.9).
+3. ~~Bore hole size.~~ Answered: the hole was not drilled to a precise
+   size; the 0.98 mm seen in the scan holds.
+4. ~~Reconstruction.~~ Answered: the lab has no information on dark
+   streaks or a beam-hardening correction. Artefacts therefore have to be
+   told apart from air pockets within this project: by the size limit of
+   section 14.10, by checking candidates on slice images, and by comparing
+   the rate of candidates in the middle of the scan with that near the
+   degraded ends (risk table, section 1.7).
+
+### 14.9 Decisions in review
+
+| # | Decision |
+|---|---|
+| P1 | No further scans will come. The analysis uses `Sample3` at 2.5 µm; decision point D is taken on it |
+| P2 | As proposed: calibration from the epoxy and glass peaks; the bore-hole air only as a check |
+| P3 | As proposed: the analysis region excludes bore hole and rim, the surface band and the scan ends |
+| P4 | The search is relative to the local epoxy level. Hypothesis: an air pocket worth finding forms a clear local cavity, not a few dark dots at the limit of the resolution. A lower size limit for labelling a region as an air pocket is estimated in section 14.10 |
+| P5 | As proposed: the phantom gets the levels and noise of `Sample3` |
+| P6 | As proposed: volumes are streamed in slabs. The second machine is to work again (section 14.11) |
+| P7 | Only tests that contribute to the end goal, the answer to "are there air bubbles in the epoxy?" |
+| P8 | As proposed: chapter 5 notes where `Sample3` differs from the planning figures |
+
+### 14.10 Smallest air pocket: an estimate
+
+An air pocket shows as a region whose mean lies below the local epoxy level.
+Two things limit how small it can be and still be labelled as air:
+
+1. **Noise.** The mean of a region must lie clearly below epoxy, which is
+   only about 1 150 counts above air. How fast the noise of a mean falls
+   with the region size was measured in the bore hole, which holds only air
+   (slice 1152, radius below 140 voxels, slow radial trend removed):
+
+   | Cube | Voxels | Noise of the mean | Air contrast in noise units | Independent voxels |
+   |---|---|---|---|---|
+   | 1 | 1 | 969 | 1.2 | 1 |
+   | 3³ | 27 | 353 | 3.3 | 7.5 |
+   | 5³ | 125 | 190 | 6.1 | 26 |
+   | 7³ | 343 | 130 | 8.9 | 56 |
+   | 9³ | 729 | 99 | 11.6 | 95 |
+   | 11³ | 1 331 | 81 | 14.1 | 142 |
+
+   Because neighbouring voxels share noise, a region of n voxels counts as
+   only about n/5 to n/14 independent ones. The analysis region holds about
+   4 × 10⁹ voxels, some 3 × 10⁷ regions of 5³. For less than one false alarm
+   in ten scans from noise alone, a region must lie 6 noise units below
+   epoxy. For a pocket of full air contrast to be found with 95 %
+   certainty, its contrast must be 6 + 1.65 ≈ 7.7 units: between the 5³ and
+   7³ cubes, a core of about 200–350 voxels.
+2. **Resolution.** Noise shared between neighbours (45 % at distance 1,
+   9 % at distance 2) shows a blur of about one voxel to each side. Only
+   voxels at least one voxel inside the wall of a pocket reach the full air
+   level, so the pocket is two voxels wider than its core.
+
+**Estimate:** a region is labelled as an air pocket if its core of voxels
+lies at least 6 noise units below the local epoxy level and holds about
+200–350 voxels or more. For a round pocket that means about **9–11 voxels
+across, about 25 µm**, about 400–650 voxels in all. A pocket elongated along
+the fibres can be narrower: about 5 voxels (12 µm) across and 25 voxels
+(60 µm) long. Darker regions below this size are reported as unresolved,
+not as air pockets.
+
+At about two thirds of a fibre diameter, such a pocket cannot fit between
+fibres; it must push them apart, which matches the hypothesis of a clear
+local cavity. Step 4.6 measures the real limit on the phantom with cavities
+of known size.
+
+**First application, slice 1152 only.** With cube means of 5³ and a
+threshold 6 noise units below the global epoxy level (15 600), 87 spots of
+together 666 voxels pass in the analysis region of this one slice; the
+largest covers 44 voxels in the slice. With cubes of 7³, 78 spots pass, the
+largest covering 53 voxels. The darkest means are 13 740–14 370, at or
+below the air level. Noise alone would give essentially none, so these are
+real dark structures. Whether they are air pockets or reconstruction
+artefacts cannot be told from single slices at full noise; it needs the
+local calibration of step 4.3 and the three-dimensional search of step 4.5.
+
+### 14.11 The second machine
+
+The second machine was unreachable because the router had given it a new
+network address. Its host keys were checked to be unchanged, and the SSH
+alias `gpu` now uses the machine's network name, which follows address
+changes. Its clone is at the last pushed commit; the local commit of the
+plan revision is not pushed yet.

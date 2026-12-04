@@ -34,18 +34,18 @@ every test is kept only if it helps to answer it.
 | Noise estimate | Sigma from differences between voxels 4 apart along z (`denoiser noise`), because neighbouring voxels share noise |
 | NLM filter | Fast version (running sums), single precision by default; double precision reproduces the brute-force reference exactly and is used for checks |
 | NLM settings | Patch along z only and a search window long along z, h = 0.4 σ, summed distance, rational weight. The lengths in voxels are set anew for `Sample3` at decision point D |
-| Mean along z | Second filter method: `denoiser zmean --radius R`, the whole of `Sample3` in about 4 minutes. After it, glass and epoxy are 9.6 noise units apart, epoxy and air 3.3. R = 8 (17 slices) until decision point D. It dilutes anything shorter along z than its window, so air pockets are searched in the raw data |
+| Mean along z | Second filter method: `denoiser run --method zmean --radius R`, the whole of `Sample3` in about 4 minutes. After it, glass and epoxy are 9.6 noise units apart, epoxy and air 3.3. R = 8 (17 slices) until decision point D. It dilutes anything shorter along z than its window, so air pockets are searched in the raw data |
 | Analysis region | Leaves out the bore hole and its rim (radius below 260 voxels from the bore-hole axis), the outer 100 voxels of the rod and the slices outside 250–2000 |
 | Calibration | Air is not taken from the bore hole or the surrounding air. Epoxy and glass levels are read from histogram peaks per slab of slices and per ring around the axis; the air level follows from them |
 | Air pocket | A clear local cavity darker than the local epoxy level by at least 6 times the noise of its mean. Smallest size: about 9–11 voxels (25 µm) across, or about 5 voxels across and 25 long along the fibres. Smaller dark spots are reported as unresolved |
 | Artefacts | Told apart from air pockets by the size limit, by checking each candidate on slice images, and by comparing the rate of candidates in the middle of the scan with the rate near its ends |
-| Large volumes | Read and written in slabs along z; the scan does not fit in memory |
+| Large volumes | Read and written piece by piece (slices for the mean along z, tiles with a margin for NLM); the scan does not fit in memory. Results equal those of filtering the whole scan at once |
+| Filtering | One command, `denoiser run`, with the method as a setting; every run writes `run_record.txt` with every setting. NLM works on the stored values, so sigma and h are in stored units |
 
 ## 4. Plan
 
 | Step | Content | Result |
 |---|---|---|
-| 1.8 | **`denoiser run`.** Scan in, filtered scan out, with the method as a setting and a record of every setting next to the output | One-command pipeline |
 | 1.9 | Phase 1 report | `latex/phase1.tex`, PDF |
 | 4.1 | **Look at the data.** Complete the first look of [log chapter 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) with the tools of 4.2–4.3 | Contrast, noise and drift across the scan |
 | 4.2 | **Analysis region** as in section 3; limits settable and recorded, checked on slice images | Region mask |
@@ -74,6 +74,7 @@ denoiser info    <scan>                     size, type, voxel size, statistics
 denoiser crop    <scan> --roi X0 Y0 Z0 W H D --out DIR
 denoiser profile <scan> --centre X Y        brightness against radius
 denoiser noise   <scan> --roi X0 Y0 Z0 W H D
+denoiser run     <scan> --out DIR [--roi ...] [--method zmean|nlm] [settings]
 ```
 
 `<scan>` is a scan folder, its `.vgi` or its `.vol`; a raw file without
@@ -120,4 +121,5 @@ Nothing.
 | 1.5 | Filter settings, defaults for rods | [ch. 12](docs/log.md#12-step-15--filter-settings) |
 | 1.6 | Fast NLM filter and its accuracy | [ch. 13](docs/log.md#13-step-16--the-fast-filter-and-its-accuracy) |
 | — | First look at `Sample3`, plan revised for it | [ch. 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) |
-| 1.7 | Mean along z, `denoiser zmean`; report figures | [ch. 15](docs/log.md#15-step-17--the-mean-along-z) |
+| 1.7 | Mean along z; report figures | [ch. 15](docs/log.md#15-step-17--the-mean-along-z) |
+| 1.8 | `denoiser run` with both methods and the run record | [ch. 16](docs/log.md#16-step-18--denoiser-run-and-the-run-record) |

@@ -79,10 +79,12 @@ struct BlockBuffers {
     std::vector<double> max_weight;
 };
 
-/// Filters the voxels of one block and writes them into `result`.
+/// Filters the voxels of one block and writes them into `result`, which
+/// holds the voxels of `out` (a region of the volume, x fastest).
 template <typename Real>
 void filterBlock(const std::vector<float>& volume, const VolumeSize& size, const NlmParams& params,
-                 const Region& block, BlockBuffers<Real>& buf, std::vector<float>& result) {
+                 const Region& block, BlockBuffers<Real>& buf, std::vector<float>& result,
+                 const Region& out_region) {
     const int px = params.patch_radius[0], py = params.patch_radius[1], pz = params.patch_radius[2];
     const int sx = params.search_radius[0], sy = params.search_radius[1], sz = params.search_radius[2];
     const int bw = block.width, bh = block.height, bd = block.depth;
@@ -198,8 +200,10 @@ void filterBlock(const std::vector<float>& volume, const VolumeSize& size, const
         for (int y = 0; y < bh; ++y) {
             const float* centre = buf.input.data() + (z + mz) * iw * ih + (y + my) * iw + mx;
             float* out = result.data() +
-                         (static_cast<std::size_t>(block.z0 + z) * size.height + block.y0 + y) *
-                             size.width + block.x0;
+                         (static_cast<std::size_t>(block.z0 + z - out_region.z0) * out_region.height +
+                          block.y0 + y - out_region.y0) *
+                             out_region.width +
+                         (block.x0 - out_region.x0);
             for (int x = 0; x < bw; ++x) {
                 const std::size_t i = (static_cast<std::size_t>(z) * bh + y) * bw + x;
                 double max_weight = buf.max_weight[i];
@@ -216,25 +220,26 @@ void filterBlock(const std::vector<float>& volume, const VolumeSize& size, const
 
 template <typename Real>
 std::vector<float> filterAll(const std::vector<float>& volume, const VolumeSize& size,
-                             const NlmParams& params, int block_size) {
+                             const NlmParams& params, int block_size, const Region& out) {
     std::vector<Region> blocks;
-    for (int z = 0; z < size.depth; z += block_size) {
-        for (int y = 0; y < size.height; y += block_size) {
-            for (int x = 0; x < size.width; x += block_size) {
-                blocks.push_back(Region{x, y, z, std::min(block_size, size.width - x),
-                                        std::min(block_size, size.height - y),
-                                        std::min(block_size, size.depth - z)});
+    const int x1 = out.x0 + out.width, y1 = out.y0 + out.height, z1 = out.z0 + out.depth;
+    for (int z = out.z0; z < z1; z += block_size) {
+        for (int y = out.y0; y < y1; y += block_size) {
+            for (int x = out.x0; x < x1; x += block_size) {
+                blocks.push_back(Region{x, y, z, std::min(block_size, x1 - x),
+                                        std::min(block_size, y1 - y), std::min(block_size, z1 - z)});
             }
         }
     }
 
-    std::vector<float> result(volume.size());
+    std::vector<float> result(static_cast<std::size_t>(voxelCount(VolumeSize{out.width, out.height, out.depth})));
     #pragma omp parallel
     {
         BlockBuffers<Real> buffers;
         #pragma omp for schedule(dynamic)
         for (std::ptrdiff_t b = 0; b < static_cast<std::ptrdiff_t>(blocks.size()); ++b) {
-            filterBlock(volume, size, params, blocks[static_cast<std::size_t>(b)], buffers, result);
+            filterBlock(volume, size, params, blocks[static_cast<std::size_t>(b)], buffers, result,
+                        out);
         }
     }
     return result;
@@ -242,16 +247,25 @@ std::vector<float> filterAll(const std::vector<float>& volume, const VolumeSize&
 
 }  // namespace
 
-std::vector<float> nlmFast(const std::vector<float>& volume, const VolumeSize& size,
-                           const NlmParams& params, const NlmFastOptions& options) {
+std::vector<float> nlmFastRegion(const std::vector<float>& volume, const VolumeSize& size,
+                                 const NlmParams& params, const NlmFastOptions& options,
+                                 const Region& region) {
     checkNlmInput(volume, size, params);
     if (options.block_size < 1) {
         throw std::invalid_argument("the block size must be at least 1");
     }
-    if (options.single_precision) {
-        return filterAll<float>(volume, size, params, options.block_size);
+    if (!regionFits(region, size)) {
+        throw std::invalid_argument("the region to filter does not fit the volume");
     }
-    return filterAll<double>(volume, size, params, options.block_size);
+    if (options.single_precision) {
+        return filterAll<float>(volume, size, params, options.block_size, region);
+    }
+    return filterAll<double>(volume, size, params, options.block_size, region);
+}
+
+std::vector<float> nlmFast(const std::vector<float>& volume, const VolumeSize& size,
+                           const NlmParams& params, const NlmFastOptions& options) {
+    return nlmFastRegion(volume, size, params, options, wholeVolume(size));
 }
 
 }  // namespace denoiser

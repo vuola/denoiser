@@ -67,6 +67,23 @@ struct NlmFastOptions {
 std::vector<float> nlmFast(const std::vector<float>& volume, const VolumeSize& size,
                            const NlmParams& params, const NlmFastOptions& options = {});
 
+/// Filters only a region of a volume with Non-Local Means; the rest of the
+/// volume serves as the neighbourhood. The result equals the region cut out
+/// of nlmFast() of the whole volume, to within rounding (in double
+/// precision exactly, as the blocks start at the region's corner).
+///
+/// @param volume   voxel values, x fastest; size must be width * height * depth
+/// @param size     volume size, every dimension at least 1
+/// @param params   filter settings; sigma > 0, h > 0, radii >= 0
+/// @param options  block size and precision
+/// @param region   the voxels to filter; it must lie inside the volume
+/// @return region.width * region.height * region.depth values, x fastest
+/// @throws std::invalid_argument as nlmFast(), or if the region does not
+///         fit the volume
+std::vector<float> nlmFastRegion(const std::vector<float>& volume, const VolumeSize& size,
+                                 const NlmParams& params, const NlmFastOptions& options,
+                                 const Region& region);
+
 }  // namespace denoiser
 
 #endif  // DENOISER_NLM_FAST_HPP

@@ -24,6 +24,7 @@ in [README.md](../README.md).**
 | 13 | Step 1.6: the fast filter and its accuracy | Done, committed |
 | 14 | `Sample3`: first look at the new scan, and plan changes | Reviewed, committed |
 | 15 | Step 1.7: the mean along z | Done, committed |
+| 16 | Step 1.8: `denoiser run` and the run record | Done, committed |
 
 ---
 
@@ -3115,3 +3116,114 @@ All use one grey window (stored counts 12 000–22 000 from black to white).
 | `sample3_borehole_rim.png` | The bore hole and its damaged rim at full resolution, 600 × 600 voxels of slice 1152 (section 14.3) |
 | `sample3_slice_near_end.png` | Slice 100, every 4th voxel: ring artefacts and the bright halo near the end of the scan (section 14.5) |
 | `fibres_raw_vs_zmean.png` | 200 × 200 voxels (0.5 mm) of slice 1152, raw (left) and after the mean along z with R = 8 (right), shown twice enlarged (section 15.2) |
+
+## 16. Step 1.8 — `denoiser run` and the run record
+
+Status: **done, committed.**
+
+One command filters a scan, or a region of it, with either method, and
+writes a record of every setting next to the output.
+
+### 16.1 What was added
+
+| File | Purpose |
+|---|---|
+| `src/main.cpp` | Command `denoiser run <scan> --out DIR`, with `--method zmean` (default) or `--method nlm`; writes `run_record.txt` |
+| `include/nlm_scan.hpp`, `src/nlm_scan.cpp` | `nlmScan`: Non-Local Means over a scan file of any size, tile by tile |
+| `include/nlm_fast.hpp`, `src/nlm_fast.cpp` | `nlmFastRegion`: the fast filter computes only a region of the volume it is given; `nlmFast` is now the special case of the whole volume |
+| `tests/test_nlm_scan.cpp` | 2 test cases |
+
+The program version is now 1.8.0.
+
+### 16.2 The command
+
+```
+denoiser run <scan> --out DIR [--roi X0 Y0 Z0 W H D | --centre-cube N]
+             [--method zmean] [--radius R]
+denoiser run <scan> --out DIR [--roi ... | --centre-cube N] --method nlm
+             [--sigma S] [--patch PX PY PZ] [--search SX SY SZ] [--h-factor F]
+             [--double] [--block N] [--tile X Y Z]
+```
+
+| Setting | Default | Note |
+|---|---|---|
+| `--method` | `zmean` | The mean along z, until decision point D |
+| `--radius` | 8 | zmean: 17 slices |
+| `--sigma` | estimated | nlm: in stored units; estimated from z differences 4 apart in 20 slices of the region (README section 3) |
+| `--patch`, `--search`, `--h-factor` | 0 0 8, 3 3 30, 0.4 | nlm: the rod defaults of log section 12.7 |
+| `--double` | off | nlm: single precision is the default (section 13.5) |
+| `--block`, `--tile` | 32; 256 256 64 | nlm: computation only, not the result (in double precision exactly) |
+
+Options of the other method are refused, so a record never lists a setting
+that had no effect.
+
+NLM now works on the stored values. Sigma and h are then in stored units;
+the filter itself does not depend on the scale, so this gives the same
+weights as the 0–255 working scale used in steps 1.5–1.6, without mapping
+the values back and forth.
+
+How NLM covers a scan larger than the memory: the region is cut into tiles;
+each tile is read with a margin of patch + search radius on every side (as
+far as the scan reaches) and only the tile itself is filtered. The margin
+holds the real neighbours, and at the faces of the scan the filter repeats
+the edge voxels as before, so the result is that of filtering the whole
+scan at once. Memory for the default tile and rod settings: about 40 MB of
+input per tile.
+
+### 16.3 The run record
+
+`DIR/run_record.txt` holds the program version, the full command line, the
+source and its size, the region, every setting of the method (for NLM with
+sigma and where it came from), the output file and the run time. Example
+from `Sample3`:
+
+```
+denoiser 1.8.0 run
+command = denoiser run data/RAW/Sample3 --method nlm --roi 1400 900 1000 256 256 128 --out data/filtered/run_nlm_roi
+source = data/RAW/Sample3/Sample3_.vol
+source size = 2284 2284 2304
+first voxel (x y z, counted from 0) = 1400 900 1000
+size (x y z) = 256 256 128
+method = nlm (Non-Local Means, fast version)
+sigma = 893.2 stored units (estimated from z differences 4 apart, 20 slices of the region)
+h = 357.28 stored units (0.4 * sigma)
+patch radius (x y z) = 0 0 8
+search radius (x y z) = 3 3 30
+distance = summed over the patch; weight = rational
+precision = single
+block = 32
+tile (x y z) = 256 256 64
+output = data/filtered/run_nlm_roi/run_nlm_roi.vol
+seconds = 59.4
+```
+
+### 16.4 Results on `Sample3`
+
+| Run | Voxels | Time (development machine) |
+|---|---|---|
+| zmean, R = 8, centre cube 512³ | 1.3 × 10⁸ | 7.2 s |
+| zmean, R = 8, whole scan (step 1.7) | 1.2 × 10¹⁰ | 3 min 43 s |
+| nlm, rod defaults, 256 × 256 × 128 in the rod | 8.4 × 10⁶ | 59.4 s |
+
+The estimated sigma, 893 counts, agrees with the 898 of section 14.6. NLM
+takes 7.1 µs per voxel, about 24 hours for the whole scan or about 9 hours
+for the analysis region: usable for the comparison at decision point D on
+regions, not as the routine method unless D finds it necessary.
+
+### 16.5 Tests
+
+`make test`: 60 test cases, 3223 checks, all pass on both machines; the
+build with address and undefined-behaviour checks on the second machine
+reports nothing.
+
+| Case | What it checks |
+|---|---|
+| Region of the fast filter | `nlmFastRegion` equals the same region cut out of `nlmFast` of the whole volume, exactly in double precision, for the whole volume, an inner box and a single corner voxel; a region outside is refused |
+| Scan tile by tile | `nlmScan` with tiles smaller than the margin gives exactly the whole-volume result (rounded to 16 bits), for a region touching two faces of the scan and one inside it; a zero tile size is refused |
+
+### 16.6 Open points
+
+- **`denoiser zmean` duplicates `denoiser run --method zmean`.** Decided in
+  review: the command `zmean` of step 1.7 is removed; `run` is the one
+  filtering command, so every filtered scan has a full record. The
+  functions `meanAlongZ` and `meanAlongZScan` stay.

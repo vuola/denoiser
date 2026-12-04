@@ -3,11 +3,11 @@
 // from the ImageJ plugin by Pascal Behnel and Thorsten Wagner.
 // Licensed under the GNU General Public License v3; see LICENSE.
 //
-// Command-line entry point. The commands "info" (step 1.1), "crop" and
-// "profile" (step 1.3), "noise" (step 1.4) and "zmean" (step 1.7) are
-// implemented; "run" is recognised and follows in step 1.8 (README.md).
+// Command-line entry point: the commands "info" (step 1.1), "crop" and
+// "profile" (step 1.3), "noise" (step 1.4) and "run" (steps 1.7 and 1.8).
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "nlm_scan.hpp"
 #include "noise_estimate.hpp"
 #include "preprocess.hpp"
 #include "radial_profile.hpp"
@@ -33,7 +34,6 @@ namespace {
 enum ExitCode {
     kOk = 0,              ///< The command succeeded.
     kUsageError = 1,      ///< Unknown or missing command, or wrong options.
-    kNotImplemented = 2,  ///< The command exists in the plan but not yet in code.
     kFailed = 3,          ///< The command was understood but could not be carried out.
 };
 
@@ -55,8 +55,7 @@ void print_usage(std::ostream& out) {
            "  denoiser crop    <scan> <region> --out DIR write a region as a scan of its own\n"
            "  denoiser profile <scan> [options]          brightness against distance from the axis\n"
            "  denoiser noise   <scan> [options]          estimate the noise sigma\n"
-           "  denoiser zmean   <scan> --radius R --out DIR   mean along z (the fibres)\n"
-           "  denoiser run     <scan> [options]          denoise the scan\n"
+           "  denoiser run     <scan> --out DIR [options]    denoise the scan\n"
            "  denoiser --version\n"
            "  denoiser --help\n"
            "\n"
@@ -88,13 +87,21 @@ void print_usage(std::ostream& out) {
            "                     differences between voxels 1 to N apart (default 6;\n"
            "                     0 leaves the table out)\n"
            "\n"
-           "zmean: each voxel becomes the mean of itself and R neighbours above and\n"
-           "below along z; the edge slices are repeated at the ends of the scan\n"
-           "  --radius R         neighbours on each side (required)\n"
+           "run: filters the scan, or a region of it, and writes DIR/<name>.vol and\n"
+           ".vgi and DIR/run_record.txt with every setting\n"
+           "  --method M         zmean (default): each voxel becomes the mean of itself\n"
+           "                     and R neighbours above and below along z; or nlm\n"
            "  --roi ... or --centre-cube N   filter a region only (default: whole scan)\n"
-           "The result is DIR/<name>.vol and .vgi and DIR/zmean_record.txt.\n"
-           "\n"
-           "The command run is not implemented yet.\n";
+           "  zmean:  --radius R           neighbours on each side along z (default 8)\n"
+           "  nlm:    --sigma S            noise in stored units (default: estimated\n"
+           "                               from z differences 4 apart in the region)\n"
+           "          --patch PX PY PZ     patch radii (default 0 0 8)\n"
+           "          --search SX SY SZ    search radii (default 3 3 30)\n"
+           "          --h-factor F         h = F * sigma (default 0.4)\n"
+           "          --double             distances in double precision (default single)\n"
+           "          --block N            block edge of the filter (default 32)\n"
+           "          --tile X Y Z         size of the pieces read at a time\n"
+           "                               (default 256 256 64)\n";
 }
 
 /**
@@ -602,53 +609,132 @@ int run_noise(std::vector<std::string> words) {
 }  // namespace
 
 /**
- * @brief The command "zmean": filter a scan with the mean along z.
+ * @brief The command "run": filter a scan, or a region of it, and record
+ *        every setting.
  *
- * Writes DIR/<name>.vol, DIR/<name>.vgi and DIR/zmean_record.txt with the
- * source, the region and the radius.
+ * Writes DIR/<name>.vol, DIR/<name>.vgi and DIR/run_record.txt. The method
+ * is the mean along z or Non-Local Means; NLM works on the stored values,
+ * with sigma either given or estimated from the region.
  *
- * @param words The command-line words after "zmean".
+ * @param words The command-line words after "run".
  * @return kOk.
  * @throws std::invalid_argument for a wrong command line.
  * @throws std::runtime_error if a file cannot be read or written.
  */
-int run_zmean(std::vector<std::string> words) {
-    std::vector<std::string> roi;
-    std::vector<std::string> cube;
-    std::vector<std::string> radius_word;
-    std::vector<std::string> out;
-    take_region_options(words, roi, cube);
-    if (!take_option(words, "--radius", 1, radius_word)) {
-        throw std::invalid_argument("--radius R is required");
+int run_run(std::vector<std::string> words) {
+    std::string command_line = "denoiser run";
+    for (const std::string& word : words) {
+        command_line += " " + word;
     }
+    std::vector<std::string> roi, cube, out, method_word, radius_word, sigma_word, patch, search,
+        h_word, block_word, tile_word, flag;
+    take_region_options(words, roi, cube);
     if (!take_option(words, "--out", 1, out)) {
         throw std::invalid_argument("--out DIR is required");
     }
-    const int radius = to_voxels(radius_word[0], "the radius", 0);
+    const bool has_method = take_option(words, "--method", 1, method_word);
+    const bool has_radius = take_option(words, "--radius", 1, radius_word);
+    const bool has_sigma = take_option(words, "--sigma", 1, sigma_word);
+    const bool has_patch = take_option(words, "--patch", 3, patch);
+    const bool has_search = take_option(words, "--search", 3, search);
+    const bool has_h = take_option(words, "--h-factor", 1, h_word);
+    const bool has_double = take_option(words, "--double", 0, flag);
+    const bool has_block = take_option(words, "--block", 1, block_word);
+    const bool has_tile = take_option(words, "--tile", 3, tile_word);
+    const std::string method = has_method ? method_word[0] : "zmean";
+    if (method != "zmean" && method != "nlm") {
+        throw std::invalid_argument("--method must be zmean or nlm");
+    }
+    const bool nlm_option = has_sigma || has_patch || has_search || has_h || has_double ||
+                            has_block || has_tile;
+    if (method == "zmean" && nlm_option) {
+        throw std::invalid_argument("--sigma, --patch, --search, --h-factor, --double, --block "
+                                    "and --tile belong to --method nlm");
+    }
+    if (method == "nlm" && has_radius) {
+        throw std::invalid_argument("--radius belongs to --method zmean");
+    }
     const denoiser::ScanInfo source = take_scan(words);
     const denoiser::Region region = to_region(roi, cube, source.size);
-
     const std::filesystem::path stem = output_folder(out[0]);
     const std::string volume_path = stem.generic_string() + ".vol";
-    const denoiser::ScanInfo result = denoiser::meanAlongZScan(source, region, radius, volume_path);
 
-    const std::string record_path = (stem.parent_path() / "zmean_record.txt").generic_string();
+    std::ostringstream settings;
+    const auto start = std::chrono::steady_clock::now();
+    if (method == "zmean") {
+        const int radius = has_radius ? to_voxels(radius_word[0], "the radius", 0) : 8;
+        settings << "method = zmean (mean along z)\n"
+                 << "radius = " << radius << " (window of " << 2 * radius + 1 << " slices)\n";
+        denoiser::meanAlongZScan(source, region, radius, volume_path);
+    } else {
+        denoiser::NlmParams params;
+        const int patch_default[3] = {0, 0, 8};
+        const int search_default[3] = {3, 3, 30};
+        for (int a = 0; a < 3; ++a) {
+            params.patch_radius[a] = has_patch ? to_voxels(patch[a], "a patch radius", 0) : patch_default[a];
+            params.search_radius[a] =
+                has_search ? to_voxels(search[a], "a search radius", 0) : search_default[a];
+        }
+        std::string sigma_source = "given";
+        if (has_sigma) {
+            params.sigma = to_number<double>(sigma_word[0], "sigma");
+        } else {
+            if (region.depth <= kSigmaDistance) {
+                throw std::invalid_argument("the region is too thin to estimate sigma; give --sigma");
+            }
+            const std::vector<denoiser::LagSigma> lags =
+                denoiser::differenceByLag(source, region, 20, kSigmaDistance);
+            params.sigma = lags.back().z;
+            sigma_source = "estimated from z differences " + std::to_string(kSigmaDistance) +
+                           " apart, 20 slices of the region";
+        }
+        const double h_factor = has_h ? to_number<double>(h_word[0], "the h factor") : 0.4;
+        params.h = h_factor * params.sigma;
+        denoiser::NlmFastOptions options;
+        options.single_precision = !has_double;
+        options.block_size = has_block ? to_voxels(block_word[0], "the block size", 1) : 32;
+        denoiser::Region tile{0, 0, 0, 256, 256, 64};
+        if (has_tile) {
+            tile.width = to_voxels(tile_word[0], "the tile width", 1);
+            tile.height = to_voxels(tile_word[1], "the tile height", 1);
+            tile.depth = to_voxels(tile_word[2], "the tile depth", 1);
+        }
+        settings << std::setprecision(6) << "method = nlm (Non-Local Means, fast version)\n"
+                 << "sigma = " << params.sigma << " stored units (" << sigma_source << ")\n"
+                 << "h = " << params.h << " stored units (" << h_factor << " * sigma)\n"
+                 << "patch radius (x y z) = " << params.patch_radius[0] << " " << params.patch_radius[1]
+                 << " " << params.patch_radius[2] << "\n"
+                 << "search radius (x y z) = " << params.search_radius[0] << " "
+                 << params.search_radius[1] << " " << params.search_radius[2] << "\n"
+                 << "distance = summed over the patch; weight = rational\n"
+                 << "precision = " << (options.single_precision ? "single" : "double") << "\n"
+                 << "block = " << options.block_size << "\n"
+                 << "tile (x y z) = " << tile.width << " " << tile.height << " " << tile.depth << "\n";
+        denoiser::nlmScan(source, region, params, options, tile, volume_path);
+    }
+    const double seconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    const denoiser::ScanInfo result = denoiser::openScan(volume_path);
+
+    const std::string record_path = (stem.parent_path() / "run_record.txt").generic_string();
     std::ofstream record(record_path, std::ios::binary);
-    record << "denoiser " << denoiser::version() << " zmean\n"
+    record << "denoiser " << denoiser::version() << " run\n"
+           << "command = " << command_line << "\n"
            << "source = " << source.volume_path << "\n"
            << "source size = " << source.size.width << " " << source.size.height << " "
            << source.size.depth << "\n"
            << "first voxel (x y z, counted from 0) = " << region.x0 << " " << region.y0 << " "
            << region.z0 << "\n"
            << "size (x y z) = " << region.width << " " << region.height << " " << region.depth << "\n"
-           << "radius = " << radius << " (window of " << 2 * radius + 1 << " slices)\n";
+           << settings.str() << "output = " << volume_path << "\n"
+           << std::fixed << std::setprecision(1) << "seconds = " << seconds << "\n";
     if (!record) {
         throw std::runtime_error(record_path + ": cannot write the record");
     }
 
     print_description(std::cout, result);
-    std::cout << "Mean along z: radius " << radius << ", window of " << 2 * radius + 1
-              << " slices\n";
+    std::cout << settings.str() << std::fixed << std::setprecision(1) << "Time:         " << seconds
+              << " s\n";
     return kOk;
 }
 
@@ -675,10 +761,6 @@ int main(int argc, char* argv[]) {
         std::cout << denoiser::version() << "\n";
         return kOk;
     }
-    if (command == "run") {
-        std::cerr << "denoiser: command '" << command << "' is not implemented yet\n";
-        return kNotImplemented;
-    }
 
     try {
         if (command == "info") {
@@ -693,8 +775,8 @@ int main(int argc, char* argv[]) {
         if (command == "noise") {
             return run_noise(words);
         }
-        if (command == "zmean") {
-            return run_zmean(words);
+        if (command == "run") {
+            return run_run(words);
         }
     } catch (const std::invalid_argument& error) {
         std::cerr << "denoiser " << command << ": " << error.what() << "\n";

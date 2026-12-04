@@ -1,0 +1,7 @@
+# denoiser analysis region (docs/log.md chapter 18), written by run/outlines.py
+slices = 250 2000
+bore axis = 1119.06 1106.69 0.020035 0.007838
+bore exclusion radius = 260
+rod axis = 1133.61 1065.17 0.014944 0.005735
+rod radius = 1038.5
+surface band = 100

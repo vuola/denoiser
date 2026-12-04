@@ -18,9 +18,9 @@ every test is kept only if it helps to answer it.
 | Item | Value |
 |---|---|
 | Scan | `Sample3`: 2284 × 2284 × 2304 voxels, 2.5 µm, 16-bit unsigned little-endian `.vol` with `.vgi`, 24 GB. No further scans will come |
-| Rod | 5.05 mm diameter, fibres along z, the whole cross-section in view with air around it |
+| Rod | 5.19 mm diameter (radius 1038.5 voxels), fibres along the rod, the whole cross-section in view with air around it. Its axis is tilted 0.9° against z: centre (1137, 1067) in slice 250, (1164, 1077) in slice 2000. The surface comes within 28 voxels of the border of the slices |
 | Fibres | 35–40 µm, about 15 voxels across, straight along z. The scan holds over the material specification |
-| Bore hole | 0.98 mm (392 voxels), axis at voxel (1144, 1112); a damaged rim about 45 voxels wide around it |
+| Bore hole | 0.98 mm (radius 197 voxels); axis tilted 1.2° against z, centre (1124, 1109) in slice 250 and (1159, 1122) in slice 2000, about 45 voxels from the rod axis; a damaged rim about 45 voxels wide around it |
 | Grey levels (smoothed) | Bore-hole air about 14 400 (drifts by ±300), epoxy about 15 600, glass about 19 300 |
 | Noise | 898 counts per voxel; neighbours along z share 45 % of it |
 | Usable slices | 250–2000; the ends of the scan are degraded |
@@ -35,7 +35,7 @@ every test is kept only if it helps to answer it.
 | NLM filter | Fast version (running sums), single precision by default; double precision reproduces the brute-force reference exactly and is used for checks |
 | NLM settings | Patch along z only and a search window long along z, h = 0.4 σ, summed distance, rational weight. The lengths in voxels are set anew for `Sample3` at decision point D |
 | Mean along z | Second filter method: `denoiser run --method zmean --radius R`, the whole of `Sample3` in about 4 minutes. After it, glass and epoxy are 9.6 noise units apart, epoxy and air 3.3. R = 8 (17 slices) until decision point D. It dilutes anything shorter along z than its window, so air pockets are searched in the raw data |
-| Analysis region | Leaves out the bore hole and its rim (radius below 260 voxels from the bore-hole axis), the outer 100 voxels of the rod and the slices outside 250–2000 |
+| Analysis region | Leaves out the bore hole and its rim (radius below 260 voxels from the bore-hole axis), the outer 100 voxels of the rod and the slices outside 250–2000. Both axes are straight lines fitted to the outlines measured along the scan. Stored in `run/region/sample3_region.txt` (written by `run/outlines.py`), read by every later step; 4.47 × 10⁹ voxels |
 | Calibration | Air is not taken from the bore hole or the surrounding air. Epoxy and glass levels are read from histogram peaks per slab of slices and per ring around the axis; the air level follows from them |
 | Air pocket | A clear local cavity darker than the local epoxy level by at least 6 times the noise of its mean. Smallest size: about 9–11 voxels (25 µm) across, or about 5 voxels across and 25 long along the fibres. Smaller dark spots are reported as unresolved |
 | Artefacts | Told apart from air pockets by the size limit, by checking each candidate on slice images, and by comparing the rate of candidates in the middle of the scan with the rate near its ends |
@@ -46,9 +46,7 @@ every test is kept only if it helps to answer it.
 
 | Step | Content | Result |
 |---|---|---|
-| 4.1 | **Look at the data.** Complete the first look of [log chapter 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) with the tools of 4.2–4.3 | Contrast, noise and drift across the scan |
-| 4.2 | **Analysis region** as in section 3; limits settable and recorded, checked on slice images | Region mask |
-| 4.3 | **Calibration** from epoxy and glass, per slab and ring | Local air, epoxy and glass levels |
+| 4.3 | **Calibration** from epoxy and glass, per slab and ring; completes the first look of [log chapter 14](docs/log.md#14-sample3--first-look-at-the-new-scan-and-plan-changes) (former step 4.1) | Local air, epoxy and glass levels; contrast, noise and drift across the scan |
 | 4.4 | **Classification** of every voxel in the region into glass, epoxy and air, with both filter methods | Label volume, glass share |
 | D | **Decision: NLM or mean along z**, from fibre drift along z, the classifications and the air pockets found with both | The filter method kept |
 | 4.5 | **Search for air pockets** in the raw data, relative to the local epoxy level, by the criterion of section 3; candidates listed with position, size, shape, mean and significance, and checked on slice images | List of air pockets: the answer to the goal |
@@ -75,6 +73,7 @@ denoiser crop    <scan> --roi X0 Y0 Z0 W H D --out DIR
 denoiser profile <scan> --centre X Y        brightness against radius
 denoiser noise   <scan> --roi X0 Y0 Z0 W H D
 denoiser run     <scan> --out DIR [--roi ...] [--method zmean|nlm] [settings]
+denoiser region  <scan> --region FILE       voxels in the analysis region
 ```
 
 `<scan>` is a scan folder, its `.vgi` or its `.vol`; a raw file without
@@ -125,3 +124,4 @@ Nothing.
 | 1.7 | Mean along z; report figures | [ch. 15](docs/log.md#15-step-17--the-mean-along-z) |
 | 1.8 | `denoiser run` with both methods and the run record | [ch. 16](docs/log.md#16-step-18--denoiser-run-and-the-run-record) |
 | 1.9 | Phase 1 report, `latex/phase1.tex`; `make report` | [ch. 17](docs/log.md#17-step-19--phase-1-report) |
+| 4.2 | Analysis region along tilted axes, `denoiser region` (step 4.1 folded into 4.2–4.3) | [ch. 18](docs/log.md#18-step-42--analysis-region) |

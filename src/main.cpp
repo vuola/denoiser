@@ -4,7 +4,8 @@
 // Licensed under the GNU General Public License v3; see LICENSE.
 //
 // Command-line entry point: the commands "info" (step 1.1), "crop" and
-// "profile" (step 1.3), "noise" (step 1.4) and "run" (steps 1.7 and 1.8).
+// "profile" (step 1.3), "noise" (step 1.4), "run" (steps 1.7 and 1.8) and
+// "region" (step 4.2).
 
 #include <algorithm>
 #include <chrono>
@@ -20,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "analysis_region.hpp"
 #include "nlm_scan.hpp"
 #include "noise_estimate.hpp"
 #include "preprocess.hpp"
@@ -56,6 +58,7 @@ void print_usage(std::ostream& out) {
            "  denoiser profile <scan> [options]          brightness against distance from the axis\n"
            "  denoiser noise   <scan> [options]          estimate the noise sigma\n"
            "  denoiser run     <scan> --out DIR [options]    denoise the scan\n"
+           "  denoiser region  <scan> --region FILE      voxels in the analysis region\n"
            "  denoiser --version\n"
            "  denoiser --help\n"
            "\n"
@@ -101,7 +104,11 @@ void print_usage(std::ostream& out) {
            "          --double             distances in double precision (default single)\n"
            "          --block N            block edge of the filter (default 32)\n"
            "          --tile X Y Z         size of the pieces read at a time\n"
-           "                               (default 256 256 64)\n";
+           "                               (default 256 256 64)\n"
+           "\n"
+           "region: reads an analysis region file (written by run/outlines.py) and\n"
+           "prints its limits and how many voxels of the scan lie inside it\n"
+           "  --region FILE      the region file (required)\n";
 }
 
 /**
@@ -739,6 +746,68 @@ int run_run(std::vector<std::string> words) {
 }
 
 /**
+ * @brief The command "region": the analysis region on a scan.
+ *
+ * Prints the limits of the region, the number of voxels inside it, those of
+ * a few slices, and how close the rod surface comes to the border of a
+ * slice (a rod that leaves the field of view would be cut).
+ *
+ * @param words The command-line words after "region".
+ * @return kOk.
+ * @throws std::invalid_argument for a wrong command line or region file.
+ * @throws std::runtime_error if a file cannot be read.
+ */
+int run_region(std::vector<std::string> words) {
+    std::vector<std::string> file;
+    if (!take_option(words, "--region", 1, file)) {
+        throw std::invalid_argument("--region FILE is required");
+    }
+    const denoiser::ScanInfo info = take_scan(words);
+    const denoiser::AnalysisRegion region = denoiser::readAnalysisRegion(file[0]);
+    const denoiser::VolumeSize& size = info.size;
+    if (region.last_slice >= size.depth) {
+        throw std::invalid_argument(file[0] + ": the last slice lies beyond the scan (" +
+                                    std::to_string(size.depth) + " slices)");
+    }
+
+    // Smallest distance from the rod surface to the border of a slice.
+    double margin = 1e300;
+    int margin_slice = region.first_slice;
+    for (int z = region.first_slice; z <= region.last_slice; ++z) {
+        const double x = region.rod.x0 + region.rod.dx * z;
+        const double y = region.rod.y0 + region.rod.dy * z;
+        const double m = std::min({x, y, size.width - 1 - x, size.height - 1 - y}) - region.rod_radius;
+        if (m < margin) {
+            margin = m;
+            margin_slice = z;
+        }
+    }
+    const std::int64_t total = denoiser::analysisRegionVoxels(region, size);
+    const auto slice_voxels = [&](int z) {
+        std::int64_t n = 0;
+        for (const denoiser::Span& s : denoiser::analysisRegionSpans(region, size, z)) {
+            n += s.x_end - s.x_begin;
+        }
+        return n;
+    };
+    const int middle = (region.first_slice + region.last_slice) / 2;
+
+    std::cout << "Voxel file:   " << info.volume_path << "\n"
+              << "Size:         " << size.width << " x " << size.height << " x " << size.depth << "\n"
+              << "Region file:  " << file[0] << "\n"
+              << denoiser::analysisRegionText(region) << std::fixed << std::setprecision(1)
+              << "Rod surface to slice border: at least " << margin << " voxels (slice "
+              << margin_slice << ")\n"
+              << "Voxels in the region: " << total << " ("
+              << 100.0 * static_cast<double>(total) / static_cast<double>(denoiser::voxelCount(size))
+              << " % of the scan)\n"
+              << "  slice " << region.first_slice << ": " << slice_voxels(region.first_slice) << "\n"
+              << "  slice " << middle << ": " << slice_voxels(middle) << "\n"
+              << "  slice " << region.last_slice << ": " << slice_voxels(region.last_slice) << "\n";
+    return kOk;
+}
+
+/**
  * @brief Program entry point.
  * @param argc Number of command-line words, including the program name.
  * @param argv The command-line words.
@@ -777,6 +846,9 @@ int main(int argc, char* argv[]) {
         }
         if (command == "run") {
             return run_run(words);
+        }
+        if (command == "region") {
+            return run_region(words);
         }
     } catch (const std::invalid_argument& error) {
         std::cerr << "denoiser " << command << ": " << error.what() << "\n";

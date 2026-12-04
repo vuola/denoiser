@@ -26,6 +26,7 @@ in [README.md](../README.md).**
 | 15 | Step 1.7: the mean along z | Done, committed |
 | 16 | Step 1.8: `denoiser run` and the run record | Done, committed |
 | 17 | Step 1.9: phase 1 report | Done, committed |
+| 18 | Step 4.2: analysis region | Done, committed |
 
 ---
 
@@ -259,7 +260,7 @@ pockets as clear local cavities.
 
 | Step | Content | Result |
 |---|---|---|
-| 4.1 | **Look at the data.** Done in chapter 14 for the first part; completed with the tools of 4.2 and 4.3 | Numbers for contrast, noise and drift |
+| 4.1 | **Look at the data.** Done in chapter 14 for the first part; folded into steps 4.2 and 4.3 after step 1.9 (section 1.8, decision 9) | Numbers for contrast, noise and drift |
 | 4.2 | **Analysis region.** Excludes the bore hole and its damaged rim (radius below 260 voxels from the bore-hole axis), the outer surface band of the rod (outer 100 voxels) and the scan ends (slices below 250 and above 2000). Limits settable and written to the run record; the provisional values are checked on slice images | Region mask; used by every later step |
 | 4.3 | **Calibration.** Epoxy and glass levels from the peaks of the smoothed histogram, per slab of slices and per ring around the axis; the air level follows from them and is checked against the bore hole | Local epoxy, glass and air levels across the scan |
 | 4.4 | **Classification.** Label every voxel in the region as glass, epoxy or air from the filtered volume and the local levels, with either filter method. Output: a label volume as `.vol` plus `.vgi` | Label volume; glass fraction; input to decision point D |
@@ -305,6 +306,7 @@ Only if decision point D keeps NLM (revised in the review of step 1.6).
 | 6 | Original code and emails | Removed from the remote repository; `ORIGINAL_CODE` is local only |
 | 7 | Speed work for NLM before knowing whether NLM is needed (review of step 1.6) | Deferred: mean along z and `denoiser run` first, phase 4 ahead of phase 2, decision point D; speed and GPU work (phase 5) only if NLM is kept. See section 1.6 |
 | 8 | Data and goal after the first look at `Sample3` (review of chapter 14) | No further scans; analysis at 2.5 µm on `Sample3`. Calibration from epoxy and glass; analysis region excludes bore hole and rim, surface band and scan ends; air pockets searched as clear local cavities relative to the local epoxy level; volumes streamed in slabs; only tests that serve the question "are there air bubbles in the epoxy?". See chapter 14 |
+| 9 | Step 4.1 "look at the data" needs the tools of steps 4.2 and 4.3 (after step 1.9) | Folded into them: step 4.2 measures the rod and bore-hole outlines along the scan, step 4.3 gives contrast, noise and drift per slab and ring. Phase 4 starts with step 4.2 |
 
 **Decision for question 3 (approved).** Keep the behaviour of the original code
 (which is also the behaviour of the ImageJ plugin) as the default through
@@ -3285,3 +3287,182 @@ and "second Linux machine", and no customer or supplier.
 - **The PDF is built on demand only** (`make report`), not tracked in git.
   It is 1.7 MB, nearly all of it the slice images, and would be a second
   copy of what the source and the figures already hold.
+
+## 18. Step 4.2 — Analysis region
+
+Status: **done, committed.**
+
+The analysis region is the part of `Sample3` in which glass, epoxy and air
+are classified and air pockets are searched. It leaves out the bore hole and
+its damaged rim, a band under the rod surface and the ends of the scan
+(README section 3). This step measured where rod and bore hole lie along the
+scan, wrote the region down as a file, added the code that every later step
+uses to visit it, and checked it on slice images. Step 4.1 ("look at the
+data") is folded into this step and step 4.3 (section 1.8, decision 9).
+
+### 18.1 Main results
+
+1. **Rod and bore hole are tilted against the z axis of the scan.** From
+   slice 250 to slice 2000 the centre of the bore hole moves by 35 voxels in
+   x and 14 in y (1.2°), that of the rod by 26 and 10 (0.9°). Straight lines
+   fit the measured centres to within 2.6 voxels. A region with a fixed
+   centre would have been off by up to 40 voxels at the ends.
+2. **The bore hole is not on the rod axis:** its axis lies about 45 voxels
+   (0.11 mm) from that of the rod, and the two are 0.3° apart.
+3. **Sizes:** the bore hole has a radius of 197 voxels (195–198 along the
+   scan, 0.98 mm diameter as before); the rod surface a radius of 1038.5
+   voxels (1037.5–1039.7), a diameter of 5.19 mm. The earlier 5.05 mm
+   (section 14.2) was a rough reading from a slice image.
+4. **The region holds 4.47 × 10⁹ voxels** (37 % of the scan), 2.55 million
+   per slice, nearly the same in every slice.
+5. **The limits hold on the slice images.** The exclusion radius of 260
+   voxels lies outside the damaged rim all around, with a margin of about
+   20 voxels where the rim is widest; the band of 100 voxels under the
+   surface is clear of the dark band and halo outside the rod.
+
+### 18.2 What was added
+
+| File | Purpose |
+|---|---|
+| `run/outlines.py` | Measures rod and bore-hole outlines slice by slice, fits straight axes, writes the region file |
+| `run/region/outlines.csv` | The measured outlines, 17 slices |
+| `run/region/sample3_region.txt` | The analysis region of `Sample3` |
+| `include/analysis_region.hpp`, `src/analysis_region.cpp` | The region: file format, the test of a voxel, the voxels of a slice as spans along x, the voxel count |
+| `src/main.cpp` | Command `denoiser region <scan> --region FILE` |
+| `tests/test_analysis_region.cpp` | 3 test cases |
+| `run/figures.py`, `latex/figures/region_*.png` | Four figures with the region's border drawn in (section 18.5) |
+
+The program version is now 4.2.0.
+
+### 18.3 Measuring the outlines
+
+`python run/outlines.py` works on the mean along z (`data/filtered/Sample3_zmean_r8`,
+less noise than the raw scan). In each of 17 slices (150, every 125th slice
+from 250 to 2000, and 2100) it casts 360 rays from a first guess of each
+centre:
+
+- **Bore-hole edge:** going outwards, the first radius from which the mean
+  of the next 15 voxels lies above 15 500 counts (between the bore-hole air,
+  about 14 400, and the rim, 15 800 and above).
+- **Rod surface:** going inwards from outside the rod, the first radius from
+  which the mean of the next 15 voxels lies above 16 500 (between the air
+  outside, at most 15 300, and the rod, 17 500 and above).
+
+Asking for 15 voxels of material keeps noise in the air from being taken
+for an edge. Edge points within 40 voxels of the border of the slice are
+not used: the rod comes within 28 voxels of the border near the top of the
+slices, and the values there are not those of air. A circle is fitted to the
+edge points by least squares; points more than three times the median
+deviation from it are dropped once and the circle fitted again.
+
+| Slice | Bore centre (x, y) | Bore radius | Rod centre (x, y) | Rod radius | Rod: RMS / largest deviation of the edge points |
+|---|---|---|---|---|---|
+| 250 | 1124.0, 1107.3 | 196.9 | 1137.6, 1067.7 | 1037.8 | 3.0 / 7.4 |
+| 750 | 1134.0, 1113.3 | 197.8 | 1144.5, 1068.2 | 1039.3 | 5.4 / 42.2 |
+| 1125 | 1140.4, 1114.7 | 195.5 | 1150.4, 1072.4 | 1038.2 | 3.1 / 8.8 |
+| 1500 | 1147.5, 1118.4 | 197.6 | 1156.9, 1071.9 | 1039.4 | 6.9 / 48.5 |
+| 2000 | 1161.7, 1121.6 | 197.3 | 1162.3, 1077.8 | 1037.5 | 3.0 / 7.6 |
+
+All 17 rows are in `run/region/outlines.csv`. The bore-hole circles fit
+their edge points to 2–4 voxels RMS. The larger deviations of the rod are
+edge points found **outside** the true surface, by up to 86 voxels, all in
+the upper part of the slice (directions −130° to −30°), where the rod comes
+close to the border of the slice and the background is brighter. They are
+the points the second fit drops. Points **inside** the circle deviate by at
+most 17 voxels, so the surface band of 100 voxels is never thinner than
+about 80.
+
+Straight axes fitted to the centres of slices 250–2000:
+
+| Axis | x at slice z | y at slice z | Largest residual (x, y) | Tilt |
+|---|---|---|---|---|
+| Bore hole | 1119.06 + 0.020035 z | 1106.69 + 0.007838 z | 2.6, 1.3 voxels | 1.23° |
+| Rod | 1133.61 + 0.014944 z | 1065.17 + 0.005735 z | 1.2, 1.9 voxels | 0.92° |
+
+The fibres run along the rod, so they too are tilted by about 0.9° against
+z: over the 17 slices of the mean along z with R = 8 a fibre moves sideways
+by 0.27 voxels, against a diameter of about 15. The tilt does not limit the
+mean along z (decision point D).
+
+### 18.4 The region file and the code
+
+`run/region/sample3_region.txt`, written by `run/outlines.py`:
+
+```
+slices = 250 2000
+bore axis = 1119.06 1106.69 0.020035 0.007838
+bore exclusion radius = 260
+rod axis = 1133.61 1065.17 0.014944 0.005735
+rod radius = 1038.5
+surface band = 100
+```
+
+An axis is given as its centre in slice 0 and its change per slice. A voxel
+(x, y, z) is inside if its slice lies within the limits, its distance from
+the rod axis in that slice is at most rod radius − band (938.5 voxels), and
+its distance from the bore axis at least the exclusion radius. Every limit
+is a line of the file, so a later run that uses other limits records them
+by naming its region file.
+
+| Function | Purpose |
+|---|---|
+| `readAnalysisRegion(path)`, `parseAnalysisRegion(text, name)` | Read the file; every key required once, unknown keys and inconsistent limits refused |
+| `analysisRegionText(region)` | The text of the file |
+| `inAnalysisRegion(region, x, y, z)` | The test of one voxel |
+| `analysisRegionSpans(region, size, z)` | The voxels of a slice inside the region, as runs along x, at most two per row; what later steps iterate over |
+| `analysisRegionVoxels(region, size)` | Their number |
+
+`denoiser region data/RAW/Sample3 --region run/region/sample3_region.txt`
+(11 s on the development machine):
+
+```
+Rod surface to slice border: at least 28.1 voxels (slice 250)
+Voxels in the region: 4473256961 (37.2 % of the scan)
+  slice 250: 2554677
+  slice 1125: 2554670
+  slice 2000: 2554647
+```
+
+### 18.5 Check on slice images
+
+Rendered by `python run/figures.py` from the raw scan, region border in
+amber:
+
+| File | Content |
+|---|---|
+| `region_slices.png` | Slices 250, 1125 and 2000, every 6th voxel |
+| `region_section_along_axis.png` | Section along z at y = 1115, every 4th voxel: the tilted bore hole and the limits along z |
+| `region_borehole_rim.png` | 600 × 600 voxels around the bore hole, slice 1125, full resolution |
+| `region_surface.png` | 300 × 600 voxels at the right-hand surface of the rod, slice 1125, full resolution |
+
+What they show:
+
+- The exclusion circle encloses the bore hole and the whole damaged rim.
+  The rim is widest at the upper right of the hole, where it reaches to
+  about 240 voxels from the axis.
+- The band under the surface: the surface is sharp, and the dark band and
+  bright halo of the air outside stay well beyond the region's border.
+- The section shows the bore hole running at a slant through the scan and
+  the region following it.
+- Inside the region, the slices show dark curved lines several hundred
+  voxels long running across the rod. They lie well inside the region and
+  are a matter for the calibration (step 4.3) and the search (step 4.5):
+  resin-rich seams between fibre bundles or reconstruction streaks.
+
+### 18.6 Tests
+
+`make test`: 63 test cases, 3271 checks, all pass on both machines; the
+build with address and undefined-behaviour checks on the second machine
+reports nothing.
+
+| Case | What it checks |
+|---|---|
+| Region file | A file with comments, Windows line ends, indented and capitalised keys; written and read back; repeated, unknown and missing keys, values that are not numbers, too many numbers, a slice that is not whole, first slice after the last, a band wider than the rod, a missing file |
+| One voxel | Bore axis moving along x: a voxel at exactly the exclusion radius is inside, one closer is outside, in two slices; exactly at rod radius − band inside, one further outside; slices outside the limits |
+| Spans | Tilted axes with fractional centres, a bore hole that splits rows, a rod that leaves the volume: the spans of every slice equal the voxels found by testing every voxel; the count equals their sum; slices outside the region or the volume are empty |
+
+### 18.7 Open points
+
+- **The limits stay as decided** (260, 100, slices 250–2000). The images
+  give no reason to change them; step 4.3 shows whether the levels near the
+  limits differ from those inside.

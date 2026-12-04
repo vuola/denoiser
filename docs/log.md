@@ -28,6 +28,7 @@ in [README.md](../README.md).**
 | 17 | Step 1.9: phase 1 report | Done, committed |
 | 18 | Step 4.2: analysis region | Done, committed |
 | 19 | Step 4.3: calibration | Done, committed |
+| 20 | Step 4.4: classification | Done, committed |
 
 ---
 
@@ -3642,3 +3643,136 @@ reports nothing.
   band of 100 voxels stays, since the levels change smoothly up to it.
 - **Decisions, approved in review:** k from slices 250–1499 only; cells of 125
   slices × 100 voxels; the search to use the local level of the cell.
+
+## 20. Step 4.4 — Classification
+
+Status: **done, committed.**
+
+Every voxel of the analysis region is labelled air, epoxy or glass from the
+filtered scan and the local levels of step 4.3. The labels give the glass
+share of the rod and tell the pocket search (step 4.5) where the epoxy is.
+The whole region was classified on the mean along z. NLM was run on four
+blocks of the scan and classified the same way, as input to decision point
+D.
+
+### 20.1 Main results
+
+1. **Glass share 71.4 %** of the analysis region (mean along z; epoxy
+   24.4 %, air 4.2 %). It is 67 % in the ring next to the bore hole and
+   69.6–72.3 % from radius 300 outward, and the same in every slab (71.2–71.6
+   %). The datasheet asks for more than 60 %; the rough estimate of
+   section 14.2 was 73 %.
+2. **Glass and epoxy separate cleanly.** Their thresholds lie 4.7 noise
+   units of the filtered scan from either level; the label border follows
+   the fibre edges on the slice images (section 20.5).
+3. **The air label of a single voxel is noise.** The mean along z leaves
+   360–375 counts of noise in the bore-hole air (0.44 of the raw noise).
+   The air/epoxy threshold lies only about 475 counts (1.2 of that noise)
+   below epoxy, so about 12 % of pure epoxy is labelled air by noise alone.
+   13–17 % of the non-glass voxels are labelled air, as scattered single
+   voxels in the epoxy. Per voxel the label cannot tell air from epoxy;
+   the pocket search of step 4.5 works on regions, as planned.
+4. **NLM and the mean along z agree on 96–97 % of the voxels** in four
+   blocks of 256 × 256 × 128 across the rod. Glass shares differ by 0.4–0.5
+   percentage points (NLM higher). NLM labels fewer voxels as air (2.2–3.1 %
+   against 3.6–4.1 %): it leaves less noise in the epoxy. Nearly all
+   disagreements are air/epoxy; 1.3–1.6 % are glass/epoxy at fibre edges.
+5. **Run time:** 191 s for the whole region with the label volume (12 GB,
+   8-bit, local in `data/labels/`); NLM 54–63 s per block.
+
+### 20.2 What was added
+
+| File | Purpose |
+|---|---|
+| `include/classification.hpp`, `src/classification.cpp` | Reading the calibration table, the local levels interpolated between cell centres, the label of a value, the classification of a filtered scan or of a box of it, the counts as CSV |
+| `src/main.cpp` | Command `denoiser classify <filtered> --levels CSV --region FILE --out CSV [--labels FILE.vol] [--origin X Y Z]`; writes the counts and `<out>.record.txt` |
+| `tests/test_classification.cpp` | 2 test cases |
+| `run/compare_labels.py` | Compares the labels of an NLM block with the same box of the whole-scan labels |
+| `run/classification/sample3_zmean.csv`, `sample3_nlm_b1.csv` … `b4.csv`, with records | Counts per cell for the whole region (mean along z) and for the four NLM blocks |
+| `run/figures.py`, `latex/figures/labels_*.png` | Label panels (air red, epoxy dark grey, glass light grey); three figures (section 20.5) |
+
+The program version is now 4.4.0.
+
+### 20.3 Method
+
+- **Thresholds halfway between the levels:** glass at or above
+  (epoxy + glass) / 2, air below (air + epoxy) / 2, epoxy in between. The
+  phantom scores of phase 1 used the same rule (chapter 6); halfway is
+  also where a voxel half filled with fibre falls, so the glass share is
+  not biased by the fibre edges.
+- **Local levels.** The levels of the 112 cells of step 4.3 are taken at
+  the cell centres (slab centre in z, ring centre in radius from the rod
+  axis) and interpolated linearly between them in both, held constant
+  beyond the outermost centres. Without this, the thresholds would jump by
+  up to 100 counts at ring borders near the surface.
+- **Counts** per cell of the calibration grid; the label volume, if asked
+  for, has the size of the filtered scan: 0 outside the region, 1 air, 2
+  epoxy, 3 glass, with a `.vgi` so that it opens in the lab's software.
+- **A box of the scan** (an NLM run on a part) is classified with
+  `--origin`, the position of its first voxel in the scan, so that region
+  and levels are found in the scan's coordinates.
+
+### 20.4 The NLM blocks
+
+NLM with the rod defaults of step 1.8 (patch along z of radius 8, search
+3 × 3 × 30, h = 0.4 σ, σ estimated in each block), on four blocks of
+256 × 256 × 128 voxels:
+
+| Block | First voxel (x y z) | Radius from rod axis | Note |
+|---|---|---|---|
+| b1 | 1400 900 1000 | 250–535 | next to the bore hole; a few voxels in its exclusion |
+| b2 | 442 940 600 | 444–712 | middle of the rod |
+| b3 | 1028 1763 1500 | 690–955 | at the surface band, upper part of the scan |
+| b4 | 1520 1450 300 | 540–900 | outer part, lower end of the scan |
+
+| Block | Voxels | Glass NLM / zmean | Epoxy NLM / zmean | Air NLM / zmean | Same label |
+|---|---|---|---|---|---|
+| b1 | 8.38 M | 68.75 / 68.36 % | 29.02 / 27.55 % | 2.22 / 4.09 % | 95.90 % |
+| b2 | 8.39 M | 72.87 / 72.50 % | 24.91 / 23.87 % | 2.21 / 3.63 % | 96.55 % |
+| b3 | 8.10 M | 70.85 / 70.46 % | 26.20 / 25.50 % | 2.95 / 4.03 % | 96.79 % |
+| b4 | 8.39 M | 73.15 / 72.67 % | 23.75 / 23.35 % | 3.10 / 3.98 % | 96.79 % |
+
+Of the voxels labelled air by NLM, 82–89 % are air in the mean along z
+too. NLM labels glass at 0.8–1.0 % of the voxels where the mean along z
+says epoxy, and epoxy at 0.4–0.6 % where it says glass: the fibre edges
+differ by a fraction of a voxel. For the glass share the two methods are
+equivalent; for single-voxel air neither is good enough.
+
+### 20.5 Check on slice images
+
+- `labels_slice.png`: part of slice 1125 (radius 300–700, the bore-hole
+  exclusion at the right edge), mean along z and its labels. The glass
+  label covers the fibres; fibres that touch merge into one glass area.
+- `labels_detail.png`: a detail of 120 × 120 voxels, raw, mean along z and
+  labels, enlarged 4 times. The air labels are single voxels and small
+  groups inside the larger epoxy pockets, where the filtered values are
+  darkest; no pocket-like region shows here.
+- `labels_nlm_vs_zmean.png`: block b2, slice 664, mean along z and its
+  labels next to NLM and its labels. The glass borders agree; NLM has
+  fewer air voxels. One darker epoxy pocket at the left edge holds a group
+  of air labels in both: a case for step 4.5.
+
+### 20.6 Tests
+
+`make test`: 68 test cases, 3 393 checks, all pass on both machines; the
+build with address and undefined-behaviour checks on the second machine
+reports nothing.
+
+| Case | What it checks |
+|---|---|
+| Local levels | The table is read (Windows line ends, bore-air lines skipped); levels at the cell centres, halfway between four centres, held beyond them; a missing cell, a missing level, a missing column and a value that is not a number are refused; the thresholds lie halfway, values exactly at a threshold included |
+| Classification | A tilted region in a small scan whose voxel values cycle through air, epoxy and glass: the counts per cell and the label volume equal those found voxel by voxel, for the whole scan and for a box of it given with its origin; the CSV header and total line |
+
+### 20.7 Open points
+
+- **For decision point D:** for the classification the methods are
+  equivalent; NLM costs about 9 hours for the region against 4 minutes.
+  What remains for D is the pocket search (step 4.5), which works on the
+  raw data, and the fibre drift along z.
+- **Glass share 71 % against "over 60 %"** in the datasheet: within the
+  specification. Whether the fibres in the scan are slightly enlarged by
+  the blur of the reconstruction cannot be told from the scan alone.
+- **Decisions, approved in review:** thresholds halfway between local levels
+  interpolated between cell centres; the whole region classified with the
+  mean along z, NLM only on blocks; the air label of a voxel is not used as
+  evidence of air.

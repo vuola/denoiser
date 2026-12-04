@@ -1,0 +1,19 @@
+denoiser 4.4.0 classify
+command = denoiser classify data/filtered/nlm_b3 --origin 1028 1763 1500 --levels run/calibration/sample3_levels.csv --region run/region/sample3_region.txt --out run/classification/sample3_nlm_b3.csv --labels data/labels/nlm_b3_labels.vol
+filtered = data/filtered/nlm_b3/nlm_b3.vol
+origin = 1028 1763 1500
+levels = run/calibration/sample3_levels.csv
+region file = run/region/sample3_region.txt
+slices = 250 2000
+bore axis = 1119.06 1106.69 0.020035 0.007838
+bore exclusion radius = 260
+rod axis = 1133.61 1065.17 0.014944 0.005735
+rod radius = 1038.5
+surface band = 100
+thresholds = halfway between air and epoxy, and between epoxy and glass; levels interpolated between the cell centres
+labels = data/labels/nlm_b3_labels.vol
+voxels = 8100654
+air % = 2.95
+epoxy % = 26.20
+glass % = 70.85
+seconds = 1.6

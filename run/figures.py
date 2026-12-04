@@ -6,11 +6,15 @@ to 22000 shown as black to white), so figures can be compared with each
 other. The list of figures is FIGURES below; each one names the scan it is
 cut from, the plane, the position and the step between the voxels shown.
 A panel can also name an analysis region file (step 4.2); the border of the
-region is then drawn in amber and the figure is a colour PNG.
+region is then drawn in amber and the figure is a colour PNG. A panel cut
+from a label volume (step 4.4, a .vol path instead of a scan folder) shows
+air in red, epoxy in dark grey, glass in light grey and voxels outside the
+analysis region in black.
 
 Scans used (local, not in git):
     data/RAW/Sample3                             the raw scan
     data/filtered/Sample3_zmean_r8               denoiser run --method zmean --radius 8
+    data/labels/Sample3_zmean_labels.vol         denoiser classify ... --labels
 
 Usage (from the repository root):
     python run/figures.py                      all figures
@@ -33,7 +37,9 @@ WINDOW = (12000, 22000)
 RAW = "data/RAW/Sample3"
 ZMEAN = "data/filtered/Sample3_zmean_r8"
 REGION = "run/region/sample3_region.txt"
+LABELS = "data/labels/Sample3_zmean_labels.vol"
 BORDER_COLOUR = (255, 190, 0)
+LABEL_COLOURS = [(0, 0, 0), (230, 40, 40), (90, 90, 90), (215, 215, 215)]  # outside, air, epoxy, glass
 
 # name: list of panels, side by side; each panel is
 #   (scan, plane, position, (first column, first row, columns, rows), step, zoom[, region file])
@@ -59,6 +65,20 @@ FIGURES = {
     "bore_object_slices": [(ZMEAN, "z", 1300, (900, 870, 500, 500), 1, 1),
                            (ZMEAN, "z", 1800, (900, 870, 500, 500), 1, 1)],
     "bore_object_section": [(ZMEAN, "y", 1115, (850, 250, 600, 1751), 2, 1)],
+    # Step 4.4: the mean along z and its labels, a part of slice 1125 at
+    # radius 300-700 from the rod axis, and a detail of it.
+    "labels_slice": [(ZMEAN, "z", 1125, (500, 870, 400, 400), 1, 1),
+                     (LABELS, "z", 1125, (500, 870, 400, 400), 1, 1)],
+    "labels_detail": [(RAW, "z", 1125, (600, 1000, 120, 120), 1, 4),
+                      (ZMEAN, "z", 1125, (600, 1000, 120, 120), 1, 4),
+                      (LABELS, "z", 1125, (600, 1000, 120, 120), 1, 4)],
+    # Step 4.4: NLM against the mean along z in block b2 (an NLM run on
+    # x 442-697, y 940-1195, slices 600-727): slice 664, a box of 150 x 150;
+    # mean along z, its labels, NLM, its labels.
+    "labels_nlm_vs_zmean": [(ZMEAN, "z", 664, (542, 1040, 150, 150), 1, 2),
+                            (LABELS, "z", 664, (542, 1040, 150, 150), 1, 2),
+                            ("data/filtered/nlm_b2", "z", 64, (100, 100, 150, 150), 1, 2),
+                            ("data/labels/nlm_b2_labels.vol", "z", 64, (100, 100, 150, 150), 1, 2)],
 }
 
 
@@ -111,8 +131,11 @@ def region_border(region_file, plane, position, box, step):
 
 
 def open_scan(folder):
-    """Return (vol path, (width, height, depth)) of a scan folder."""
-    vgis = glob.glob(os.path.join(REPO_ROOT, folder, "*.vgi"))
+    """Return (vol path, (width, height, depth)) of a scan folder or a .vol file."""
+    if folder.endswith(".vol"):
+        vgis = [os.path.join(REPO_ROOT, os.path.splitext(folder)[0] + ".vgi")]
+    else:
+        vgis = glob.glob(os.path.join(REPO_ROOT, folder, "*.vgi"))
     if len(vgis) != 1:
         raise RuntimeError(f"{folder}: expected one .vgi file, found {len(vgis)}")
     with open(vgis[0], encoding="latin-1") as f:
@@ -127,8 +150,11 @@ def open_scan(folder):
 
 
 def read_panel(scan, plane, position, box, step):
-    """Return the panel as rows of grey levels 0...255."""
+    """Return the panel as rows of grey levels 0...255, or of labels 0...3
+    for a label volume (8-bit)."""
     vol, (w, h, d) = open_scan(scan)
+    labels = scan.endswith(".vol")
+    size = 1 if labels else 2
     c0, r0, cols, rows = box
     lo, hi = WINDOW
     scale = 255.0 / (hi - lo)
@@ -136,9 +162,12 @@ def read_panel(scan, plane, position, box, step):
     with open(vol, "rb") as f:
         for r in range(r0, r0 + rows, step):
             if plane == "z":
-                f.seek(((position * h + r) * w + c0) * 2)
+                f.seek(((position * h + r) * w + c0) * size)
             else:
-                f.seek(((r * h + position) * w + c0) * 2)
+                f.seek(((r * h + position) * w + c0) * size)
+            if labels:
+                out.append(list(f.read(cols)[::step]))
+                continue
             line = array.array("H")
             line.frombytes(f.read(cols * 2))
             if sys.byteorder != "little":
@@ -173,11 +202,13 @@ def write_png(path, rows, colour=False):
 
 
 def render(name, panels, out_dir):
-    colour = any(len(panel) > 6 for panel in panels)
+    colour = any(len(panel) > 6 or panel[0].endswith(".vol") for panel in panels)
     images = []
     for s, p, pos, box, step, zoom, *region in panels:
         grey = read_panel(s, p, pos, box, step)
-        if colour:
+        if s.endswith(".vol"):
+            grey = [[LABEL_COLOURS[v] for v in line] for line in grey]
+        elif colour:
             border = region_border(region[0], p, pos, box, step) if region else None
             grey = [[BORDER_COLOUR if border and border[j][i] else (v, v, v) for i, v in enumerate(line)]
                     for j, line in enumerate(grey)]

@@ -5,7 +5,7 @@
 //
 // Command-line entry point: the commands "info" (step 1.1), "crop" and
 // "profile" (step 1.3), "noise" (step 1.4), "run" (steps 1.7 and 1.8),
-// "region" (step 4.2) and "calibrate" (step 4.3).
+// "region" (step 4.2), "calibrate" (step 4.3) and "classify" (step 4.4).
 
 #include <algorithm>
 #include <chrono>
@@ -23,6 +23,7 @@
 
 #include "analysis_region.hpp"
 #include "calibration.hpp"
+#include "classification.hpp"
 #include "nlm_scan.hpp"
 #include "noise_estimate.hpp"
 #include "preprocess.hpp"
@@ -62,6 +63,8 @@ void print_usage(std::ostream& out) {
            "  denoiser region  <scan> --region FILE      voxels in the analysis region\n"
            "  denoiser calibrate <filtered> --raw <scan> --region FILE --out FILE.csv\n"
            "                                             epoxy, glass, air and noise levels\n"
+           "  denoiser classify <filtered> --levels FILE.csv --region FILE --out FILE.csv\n"
+           "                                             air, epoxy and glass per voxel\n"
            "  denoiser --version\n"
            "  denoiser --help\n"
            "\n"
@@ -122,7 +125,18 @@ void print_usage(std::ostream& out) {
            "  --slabs N          number of slabs (default 14)\n"
            "  --ring W           ring width in voxels (default 100)\n"
            "  --ratio-slices Z0 Z1   measure the contrast ratio k only in the slabs\n"
-           "                     within these slices (default: all)\n";
+           "                     within these slices (default: all)\n"
+           "\n"
+           "classify: labels every voxel of the analysis region in the filtered scan\n"
+           "as air, epoxy or glass, by thresholds halfway between the local levels of\n"
+           "the calibration (interpolated between the cells), and counts them per cell\n"
+           "  --levels FILE      the calibration table of 'calibrate' (required)\n"
+           "  --region FILE      the analysis region (required)\n"
+           "  --out FILE         the counts, CSV (required)\n"
+           "  --labels FILE.vol  also write a label volume (8-bit: 0 outside the region,\n"
+           "                     1 air, 2 epoxy, 3 glass)\n"
+           "  --origin X Y Z     where the filtered scan's first voxel lies in the scan,\n"
+           "                     for a scan of a box (default 0 0 0)\n";
 }
 
 /**
@@ -900,6 +914,87 @@ int run_calibrate(std::vector<std::string> words) {
 }
 
 /**
+ * @brief The command "classify": air, epoxy and glass per voxel.
+ *
+ * Writes the counts of classify() as CSV, a record next to it, optionally
+ * a label volume, and prints a summary.
+ *
+ * @param words The command-line words after "classify".
+ * @return kOk.
+ * @throws std::invalid_argument for a wrong command line, region file or table.
+ * @throws std::runtime_error if a file cannot be read or written.
+ */
+int run_classify(std::vector<std::string> words) {
+    std::string command_line = "denoiser classify";
+    for (const std::string& word : words) {
+        command_line += " " + word;
+    }
+    std::vector<std::string> levels_words, region_words, out, labels_words, origin_words;
+    if (!take_option(words, "--levels", 1, levels_words)) {
+        throw std::invalid_argument("--levels FILE is required");
+    }
+    if (!take_option(words, "--region", 1, region_words)) {
+        throw std::invalid_argument("--region FILE is required");
+    }
+    if (!take_option(words, "--out", 1, out)) {
+        throw std::invalid_argument("--out FILE is required");
+    }
+    const std::string labels = take_option(words, "--labels", 1, labels_words) ? labels_words[0] : "";
+    int origin[3] = {0, 0, 0};
+    if (take_option(words, "--origin", 3, origin_words)) {
+        origin[0] = to_voxels(origin_words[0], "the origin x", 0);
+        origin[1] = to_voxels(origin_words[1], "the origin y", 0);
+        origin[2] = to_voxels(origin_words[2], "the origin z", 0);
+    }
+    const denoiser::ScanInfo filtered = take_scan(words);
+    const denoiser::AnalysisRegion region = denoiser::readAnalysisRegion(region_words[0]);
+    const std::vector<denoiser::LevelCell> cells = denoiser::readLevelCells(levels_words[0]);
+
+    const auto start = std::chrono::steady_clock::now();
+    const denoiser::Classification c = denoiser::classify(filtered, origin, region, cells, labels);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+
+    std::ofstream table(out[0], std::ios::binary);
+    table << denoiser::classificationCsv(c);
+    if (!table) {
+        throw std::runtime_error(out[0] + ": cannot write the table");
+    }
+    const std::int64_t n = c.voxels();
+    const auto share = [n](std::int64_t k) { return n > 0 ? 100.0 * static_cast<double>(k) / n : 0.0; };
+    const std::string record_path = out[0] + ".record.txt";
+    std::ofstream record(record_path, std::ios::binary);
+    record << "denoiser " << denoiser::version() << " classify\n"
+           << "command = " << command_line << "\n"
+           << "filtered = " << filtered.volume_path << "\n"
+           << "origin = " << origin[0] << " " << origin[1] << " " << origin[2] << "\n"
+           << "levels = " << levels_words[0] << "\n"
+           << "region file = " << region_words[0] << "\n"
+           << denoiser::analysisRegionText(region)
+           << "thresholds = halfway between air and epoxy, and between epoxy and glass; levels interpolated "
+              "between the cell centres\n"
+           << "labels = " << (labels.empty() ? std::string("not written") : labels) << "\n"
+           << "voxels = " << n << "\n"
+           << std::fixed << std::setprecision(2) << "air % = " << share(c.air()) << "\n"
+           << "epoxy % = " << share(c.epoxy()) << "\n"
+           << "glass % = " << share(c.glass()) << "\n"
+           << std::setprecision(1) << "seconds = " << seconds << "\n";
+    if (!record) {
+        throw std::runtime_error(record_path + ": cannot write the record");
+    }
+
+    std::cout << "Voxels:       " << n << "\n"
+              << std::fixed << std::setprecision(2) << "Air:          " << share(c.air()) << " %\n"
+              << "Epoxy:        " << share(c.epoxy()) << " %\n"
+              << "Glass:        " << share(c.glass()) << " %\n"
+              << std::setprecision(1) << "Time:         " << seconds << " s\n"
+              << "Table:        " << out[0] << "\n";
+    if (!labels.empty()) {
+        std::cout << "Labels:       " << labels << "\n";
+    }
+    return kOk;
+}
+
+/**
  * @brief Program entry point.
  * @param argc Number of command-line words, including the program name.
  * @param argv The command-line words.
@@ -944,6 +1039,9 @@ int main(int argc, char* argv[]) {
         }
         if (command == "calibrate") {
             return run_calibrate(words);
+        }
+        if (command == "classify") {
+            return run_classify(words);
         }
     } catch (const std::invalid_argument& error) {
         std::cerr << "denoiser " << command << ": " << error.what() << "\n";

@@ -2,4 +2,80 @@
 \label{sec:denoising}
 \chapterstart{denoising}
 
-\plan{2.5 pages. The noise estimate (neighbouring voxels share noise); the mean along z as the filter and NLM as the check (decision D); one figure raw against filtered.}
+The recent work answers the question with a program, \code{denoiser},
+written for this purpose (Appendix~\ref{app:toolkit}). It reads the scan
+as delivered by the scanner and works through it piece by piece, since
+the 24\,GB of sample~3 do not fit in memory. This section deals with its
+first task: knowing the noise, and reducing it.
+
+\paragraph{How large is the noise?}
+Each voxel value is the true attenuation plus random noise from the
+limited number of photons. The noise can be measured from the scan itself
+by comparing each voxel with the voxel four slices further along the rod.
+The fibres run along the rod, so the material hardly changes over four
+slices (10\um), and the difference between the two voxels is noise; its
+spread, divided by $\sqrt2$, is the noise $\sigma$ of one voxel. Four
+slices, and not one, because the reconstruction makes neighbouring voxels
+share part of their noise: direct neighbours share 45\,\%, voxels two apart
+9\,\%, three apart 1\,\%. A comparison with direct neighbours would see
+about 20\,\% too little noise.
+
+In sample~3 the noise is 820--930 grey-level counts per voxel in the rod.
+The grey level of epoxy lies only 870--1\,700 counts above that of air,
+that is 1--2 noise units (Section~\ref{sec:materials}). \textbf{A single
+voxel cannot tell epoxy from air}: this is why the histograms of 2024 could
+not decide, and why the noise has to be reduced before anything else.
+
+\paragraph{The mean along the fibres.}
+Because the fibres run along the rod, the structure changes much more
+slowly along $z$ than across it. The filter used here replaces each voxel
+by the mean of a column of 17 voxels along $z$: the voxel and eight on
+either side, 42\um\ in all. Across the rod nothing is averaged, so the
+edges of the fibres stay sharp (Figure~\ref{fig:zmean}). Over such a
+column the fibres move sideways by 0.44 voxels (median; 1.3 at most),
+measured by matching patches between slices; that is less than the blur of
+the scan itself. The mean leaves 0.44 of the noise, not
+$1/\sqrt{17} = 0.24$, because neighbouring voxels share noise. Afterwards
+glass and epoxy lie about 10 noise units apart, and noise puts a voxel on
+the wrong side of their midpoint about once in a million; epoxy and air lie 2.3--4.5 units apart, enough to measure the grey
+level of a region, but still not enough to decide single voxels. The whole
+scan is filtered in about four minutes.
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.62\textwidth}
+  \includegraphics[width=\linewidth]{figures/fibres_raw_vs_zmean.png}
+  \caption{}
+\end{subfigure}\hspace{6mm}
+\begin{subfigure}{0.205\textwidth}
+  \includegraphics[width=\linewidth]{figures/fibres_along_z.png}
+  \caption{}
+\end{subfigure}
+\caption{The mean along $z$ on sample 3. (a) $200\times200$ voxels
+(0.5\,mm) of a slice, raw (left) and filtered (right): fibres light,
+epoxy dark. (b) A section along the rod, 200 voxels wide and 600 slices
+(1.5\,mm) high, raw and filtered: the epoxy gaps between fibres run nearly
+straight along $z$.}
+\label{fig:zmean}
+\end{figure}
+
+The mean along $z$ has one weakness: it dilutes anything shorter along $z$
+than its column. A round bubble of 20\um\ spans 8 of the 17 slices, so the
+glass and epoxy above and below it would take away more than half of its
+contrast. The
+filtered scan is therefore used to measure the grey levels of glass and
+epoxy and to label the materials (Section~\ref{sec:materials}); the search
+for air pockets works on the unfiltered scan (Section~\ref{sec:pockets}).
+
+\paragraph{Non-local means as a check.}
+The non-local means (NLM) filter \cite{buades_nonlocal_2005,buades_ipol_2011}
+replaces each voxel by a weighted mean of the voxels around it, weighting
+each by how much its neighbourhood resembles that of the voxel being
+filtered. It adapts to any structure, but it costs about nine hours for the
+analysed volume against four minutes. An earlier NLM program from the lab
+was rewritten for this work and tested against an exact reference
+(Appendix~\ref{app:toolkit}). On four test blocks the two filters give
+the same material label to 96--97\,\% of the voxels, and the dark regions
+of Section~\ref{sec:pockets} look the same on both: resin pools with a
+darker core and no sharp edge. The mean along $z$ is therefore the filter
+of this work, and NLM serves as a check.

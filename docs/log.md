@@ -35,6 +35,7 @@ in [README.md](../README.md).**
 | 24 | Plan for the submittal | Reviewed and approved |
 | 25 | Step 5.1: skeleton of the submittal | Done, committed |
 | 26 | Step 5.2: chapters 1–4 of the submittal | Done, committed |
+| 27 | Step 5.3: chapter 5 of the submittal | Done, committed |
 
 ---
 
@@ -4706,3 +4707,42 @@ the description of Fiji beyond its name.
    report.
 3. The cone-beam drawing is our own and carries the magnification, which
    Table 1 and the voxel sizes refer to.
+
+## 27. Step 5.3 — Chapter 5 of the submittal
+
+Status: **done, committed.**
+
+Chapter 5, "Noise and denoising": how large the noise of sample 3 is, why
+it decides everything that follows, the mean along z as the filter, its
+one weakness, and NLM as the check.
+
+### 27.1 Content
+
+| Paragraph | Content | Source |
+|---|---|---|
+| Opening | The program reads the scan as delivered and works piece by piece; pointer to appendix A | README section 3 |
+| How large is the noise? | Voxel against the voxel four slices on; why four (shared noise 45 / 9 / 1 %); 820–930 counts; epoxy–air only 1–2 noise units, so a single voxel cannot tell epoxy from air, which is why the 2024 histograms could not decide | Chapters 11, 14, 22, 23 |
+| The mean along the fibres | 17 voxels along z (42 µm); edges across the rod stay sharp; fibres move 0.44 voxels over the column; 0.44 of the noise left (not 0.24, shared noise); glass–epoxy 10 units, wrong side once in a million; epoxy–air 2.3–4.5 units; four minutes | Chapters 15, 21, phase 1 report |
+| The weakness | Dilutes what is shorter than its column: a 20 µm bubble loses more than half its contrast, so the pocket search uses the raw scan | README section 3 |
+| NLM as a check | What NLM does in one sentence; nine hours against four minutes; rewritten from an earlier lab program and tested; 96–97 % same labels; the dark regions look the same on both | Chapters 20–22 |
+
+Figure 6: a slice raw and filtered, and a section along the rod raw and
+filtered (`fibres_raw_vs_zmean.png`, `fibres_along_z.png`).
+
+Pages: about 1.4 against a budget of 2.5. Chapters 1–5 now take about 5.3
+pages against 11.
+
+### 27.2 Left out
+
+The details of the estimator (robust spread), the phantom tests, the faults
+of the original program (not repeatable, 32-bit running sums), the running
+sums and the precision of the fast filter, the run times of the baseline,
+the settings of NLM, and the drift tables. They stay in this log.
+
+### 27.3 Decisions, approved in review
+
+1. Chapter 5 at about 1.4 pages, under its budget.
+2. The NLM settings (patch, search window, h) and the credit for the
+   earlier program (Väisänen's C++ filter, the ImageJ plugin of Behnel and
+   Wagner) go into appendix A, where the program is described; chapter 5
+   only says that NLM was rewritten from an earlier lab program and tested.

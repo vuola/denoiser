@@ -24,12 +24,69 @@ counts. Such drifts are common in CT, where the beam's spectrum hardens
 on its way through the sample. One fixed threshold for the whole scan
 would therefore label too much or too little as air near the surface.
 
-The levels are measured instead in 881 small cells: 125 slices long,
-100 voxels (0.25\,mm) wide in radius, and 45\textdegree\ around the rod.
+The levels are measured instead in 881 small cells
+(Figure~\ref{fig:cells}): 125 slices long, 100 voxels (0.25\,mm) wide in
+radius, and 45\textdegree\ around the rod.
 In each cell the histogram of the filtered scan has two peaks. The upper
 one is glass. Epoxy is taken only from the larger resin pools (voxels with
 no glass within two voxels), because the thin resin films between fibres
 are brightened by the blur of the glass around them.
+
+\begin{figure}[htbp]
+\centering
+% The analysed volume to scale (mm): outer radius 2.346 (938.5 voxels),
+% bore-hole exclusion 0.65, rings every 0.25 from 0.75 (ring limits at
+% 300, 400, ..., 900 voxels), 14 slabs of 0.3125 (125 slices), 8 sectors.
+% Oblique view: a point at radius r, angle t, height z is drawn at
+% (r cos t, s r sin t + z); the front of the side surface is t = 180..360.
+\begin{tikzpicture}[scale=0.82, line join=round, font=\footnotesize]
+\def\s{0.45}\def\R{2.346}\def\Ri{0.65}\def\L{4.375}\def\dz{0.3125}
+% side surface, shaded as a lit cylinder
+\shade[left color=gray!60, right color=gray!45, middle color=gray!12]
+  (-\R,0) -- (-\R,\L) arc[start angle=180, end angle=360, x radius=\R, y radius=\s*\R]
+  -- (\R,0) arc[start angle=0, end angle=-180, x radius=\R, y radius=\s*\R] -- cycle;
+% one cell of the outer ring on the side
+\fill[blue!45, opacity=0.8]
+  plot[domain=247.5:292.5, samples=20] ({\R*cos(\x)}, {\s*\R*sin(\x)+9*\dz})
+  -- plot[domain=292.5:247.5, samples=20] ({\R*cos(\x)}, {\s*\R*sin(\x)+10*\dz}) -- cycle;
+% slab limits and sector limits on the side
+\foreach \k in {1,...,13}
+  \draw[thin] plot[domain=180:360, samples=40] ({\R*cos(\x)}, {\s*\R*sin(\x)+\k*\dz});
+\foreach \a in {202.5, 247.5, 292.5, 337.5}
+  \draw[thin] ({\R*cos(\a)}, {\s*\R*sin(\a)}) -- ({\R*cos(\a)}, {\s*\R*sin(\a)+\L});
+% top face: rings and sectors, the excluded bore hole and rim
+\fill[gray!8] (0,\L) ellipse[x radius=\R, y radius=\s*\R];
+\fill[blue!45, opacity=0.8]
+  plot[domain=247.5:292.5, samples=20] ({1.75*cos(\x)}, {\s*1.75*sin(\x)+\L})
+  -- plot[domain=292.5:247.5, samples=20] ({2.0*cos(\x)}, {\s*2.0*sin(\x)+\L}) -- cycle;
+\foreach \r in {0.75, 1.0, ..., 2.25}
+  \draw[thin] (0,\L) ellipse[x radius=\r, y radius=\s*\r];
+\foreach \a in {22.5, 67.5, ..., 337.5}
+  \draw[thin] ({\Ri*cos(\a)}, {\s*\Ri*sin(\a)+\L}) -- ({\R*cos(\a)}, {\s*\R*sin(\a)+\L});
+\fill[gray!70] (0,\L) ellipse[x radius=\Ri, y radius=\s*\Ri];
+% outline
+\draw[thick] (0,\L) ellipse[x radius=\R, y radius=\s*\R];
+\draw[thick] (0,\L) ellipse[x radius=\Ri, y radius=\s*\Ri];
+\draw[thick] (-\R,\L) -- (-\R,0) arc[start angle=180, end angle=360, x radius=\R, y radius=\s*\R] -- (\R,\L);
+% rod axis
+\draw[->, dashed] (0,\L) -- (0,\L+1.5) node[above] {rod axis, $z$};
+% labels
+\draw[<->] (-\R-0.35,0) -- node[left, align=right] {4.4\,mm\\14 slabs} (-\R-0.35,\L);
+\draw (\R+0.2,7*\dz) -- (\R+0.35,7*\dz) -- (\R+0.35,8*\dz) -- (\R+0.2,8*\dz);
+\draw (\R+0.35,7.5*\dz) -- (\R+0.6,7.5*\dz) node[right, align=left] {one slab:\\125 slices, 0.31\,mm};
+\draw (0.4,{\s*\R*sin(270)+9.5*\dz}) -- (\R+0.6,\L-0.3);
+\draw (0.4,{\s*1.875*sin(270)+\L}) -- (\R+0.6,\L-0.3) node[right] {single cells};
+\draw ({1.0*cos(22.5)+0.15}, {\s*1.0*sin(22.5)+\L}) -- (\R+0.6,\L+1.0) node[right, align=left] {rings 0.25\,mm wide,\\sectors of 45\textdegree};
+\draw (-0.25,\L-0.05) -- (-\R-0.6,\L+1.0) node[left, align=right] {bore hole and rim,\\left out};
+\end{tikzpicture}
+\caption{How the analysed volume of sample 3 is split into the cells in
+which the grey levels are measured, drawn to scale: slabs of 125 slices
+along the rod, rings 0.25\,mm wide around its axis and sectors of
+45\textdegree. The shaded cells are one cell of the outer ring, seen on the
+side, and one of a middle ring, seen on the top face. The innermost and
+outermost rings are narrower, cut by the limits of the analysed volume.}
+\label{fig:cells}
+\end{figure}
 
 \paragraph{Air measured in the scan.}
 Air needs no assumption either: it is measured inside the rod, in the bore
@@ -69,9 +126,11 @@ Each voxel of the filtered scan is labelled with the levels of its place,
 interpolated between the cell centres: glass at or above the midpoint
 between epoxy and glass, air below the midpoint between air and epoxy,
 epoxy in between (Figure~\ref{fig:labels}). The analysed volume is
-72.6\,\% glass, 26.2\,\% epoxy and 1.3\,\% air. The glass share is
-67.8\,\% next to the bore hole and 70.6--73.4\,\% elsewhere, and the same
-along the scan; the datasheet asks for over 60\,\%.
+72.6\,\% glass, 26.2\,\% epoxy and 1.3\,\% air. Across the rod the
+glass share is 67.8\,\% in the innermost ring, next to the bore hole, and
+70.6--73.4\,\% in the rings further out. Along the rod it hardly changes:
+in each of the 14 slabs it lies between 72.5 and 72.9\,\%. The datasheet
+asks for over 60\,\%.
 
 \begin{figure}[htbp]
 \centering

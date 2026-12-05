@@ -91,9 +91,9 @@ and tested exactly like the scan.
   ytick={0,1}, yticklabels={pasted bubbles, candidates},
   xlabel={roundness}, tick label style={font=\small}, label style={font=\small}]
 \addplot[only marks, mark=*, mark size=1.6pt, color=blue!60, fill opacity=0.8]
-  table[x=roundness, y=row, restrict expr to domain={\thisrow{row}}{-0.6:0.6}] {figures/bubble_roundness.dat};
+  table[x=roundness, y=row, discard if not={group}{pasted}] {figures/bubble_roundness.dat};
 \addplot[only marks, mark=*, mark size=1.6pt, color=red!75!black, fill opacity=0.8]
-  table[x=roundness, y=row, restrict expr to domain={\thisrow{row}}{0.4:1.6}] {figures/bubble_roundness.dat};
+  table[x=roundness, y=row, discard if not={group}{candidate}] {figures/bubble_roundness.dat};
 \end{axis}
 \end{tikzpicture}
 \caption{Roundness of the 18 candidates of 2\,000 voxels or more (median

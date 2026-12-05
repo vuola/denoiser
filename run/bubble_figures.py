@@ -3,9 +3,11 @@
 Writes into latex/figures/:
 
     bubble_roundness.dat   roundness of the candidates of 2 000 voxels or
-                           more (row 1) and of the pasted bubbles found
-                           (row 0), one dot each, with a small vertical
-                           offset where dots would overlap
+                           more (row 1, group candidate) and of the pasted
+                           bubbles found (row 0, group pasted), one dot
+                           each, with a small vertical offset where dots
+                           would overlap; the chart colours by group, not
+                           by height
     bubble_scatter.dat     darkness (20-slice check, %) against roundness
                            for every candidate of 500 voxels or more and
                            every pasted bubble long enough for the check;
@@ -42,19 +44,19 @@ LABEL_ANCHOR = {"11": 90, "26": 225, "35": 0, "424": 90}
 
 
 def roundness_rows(rows):
-    """(roundness, row, offset) for the dot strip; overlapping dots stacked."""
+    """(roundness, height, group) for the dot strip; overlapping dots stacked."""
     out = []
-    groups = ((1, [float(r["roundness"]) for r in rows if r["kind"] == "candidate" and int(r["voxels"]) >= 2000]),
-              (0, [float(r["roundness"]) for r in rows if r["kind"] == "pasted" and r["found"] == "1"]))
-    for row, values in groups:
+    groups = ((1, "candidate", [float(r["roundness"]) for r in rows if r["kind"] == "candidate" and int(r["voxels"]) >= 2000]),
+              (0, "pasted", [float(r["roundness"]) for r in rows if r["kind"] == "pasted" and r["found"] == "1"]))
+    for row, group, values in groups:
         placed = []
         for v in sorted(values):
             k = 0
             while any(abs(v - pv) < 0.008 and k == pk for pv, pk in placed):
                 k += 1
             placed.append((v, k))
-            offset = (k % 2 * 2 - 1) * ((k + 1) // 2) * 0.09
-            out.append((v, row + offset))
+            offset = (k % 2 * 2 - 1) * ((k + 1) // 2) * 0.06
+            out.append((v, row + offset, group))
     return out
 
 
@@ -79,9 +81,9 @@ def main():
     shapes = {b["id"]: b["shape"] for b in csv.DictReader(open(BUBBLES))}
 
     with open(os.path.join(OUT, "bubble_roundness.dat"), "w", newline="\n") as f:
-        f.write("roundness row\n")
-        for v, y in roundness_rows(rows):
-            f.write(f"{v:.3f} {y:.3f}\n")
+        f.write("roundness row group\n")
+        for v, y, group in roundness_rows(rows):
+            f.write(f"{v:.3f} {y:.3f} {group}\n")
 
     pts = scatter_rows(rows, shapes)
     with open(os.path.join(OUT, "bubble_scatter.dat"), "w", newline="\n") as f:

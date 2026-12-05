@@ -4534,10 +4534,36 @@ other darkness readings), the step history.
 | 5.6 | Chapters 8–9, abstract, declarations, appendix A |
 | 5.7 | Read-through: clarity, consistent terms, length, numbers against `run/` |
 
-### 24.5 Open points
+### 24.5 Open points, answered by the project owner
 
-1. The template: the course template of 2024 (`timet.sty`) or the plainer
-   style of `phase1.tex`.
-2. How `Sample3` was obtained and scanned (source rod; scan settings not in
-   its `.vgi`), for chapter 3.
-3. Whether the names of the instrument maker and its software may appear.
+1. **Template:** the course template of 2024 (`timet.sty`, `ctscan.tex`).
+2. **`Sample3`:** scanned with the same laboratory equipment as in 2024,
+   with other settings, which are in the metadata of the scan folder. The
+   sample is the 2024 rod narrowed at its tip by turning material off
+   (photo `latex/figures/Puikko.pdf`, for chapter 3). The settings are in
+   the acquisition and reconstruction files (`.pca`, `.pcr`) of the scan
+   folder in the copy of `data/` on the second machine; against the 2024
+   scans at 5 µm (same files):
+
+   | Setting | 2024, 5 µm (samples 1 and 2) | `Sample3`, 2.5 µm |
+   |---|---|---|
+   | Tube voltage, current | 100 kV, 150 µA | 60 kV, 240 µA |
+   | Beam filter | 0.5 mm Cu | none (the file says "Unknown"; confirmed by the project owner) |
+   | Source–object, source–detector distance | 12.5 mm, 250 mm | 10.0 mm, 200 mm |
+   | Magnification | 20.0 | 20.0 |
+   | Detector pixels used | 1152 × 1152 of 0.1 mm (2 × 2 binning) | 2304 × 2304 of 0.05 mm (no binning) |
+   | Projections over 360° | 1200 | 1600 |
+   | Exposure per projection | 500 ms, average of 5, 1 skipped | 750 ms, average of 3, 1 skipped |
+   | Scan time (projections × (averaged + skipped) × exposure) | about 60 min | about 80 min |
+   | Voxel size | 5.0 µm | 2.5 µm |
+   | Reconstructed volume | 1142 × 1142 × 1000 | 2284 × 2284 × 2304 |
+   | Software | datos\|x 2.4 (acquisition and reconstruction) | the same |
+
+   The detector shift during the scan (against ring artefacts) was on.
+   The 2024 report's table 1 gave 1200 s for the final scan time and
+   0.100 mm as the physical pixel size; the files give about 3600 s and
+   0.050 mm pixels binned 2 × 2 to 0.100 mm. Corrected in
+   `latex/2024_report/ctscan.tex` (local). The test scan (1000 s, 1000
+   projections at 20 µm) has no files to check against.
+3. **Names:** the instrument and software brands appear in the report; the
+   name of the provider of the glass-fibre rods does not.

@@ -56,8 +56,8 @@ reviewed as before and shows the pages per chapter against the budget.
 
 | Step | Content | Result |
 |---|---|---|
-| 5.1 | **Skeleton**: one `.tex` per chapter in `latex/submittal/`, built by `make report`; the template chosen; the 2024 figures checked for lab and personal details and moved to `latex/figures/2024/`; the references cut to those cited; name, student number and email in an untracked `latex/author.tex` | Report that builds, empty chapters |
-| 5.2 | Chapters 1–4: introduction, X-ray CT in brief, rods and scans, the 2024 campaign (shortened and corrected from the 2024 report) | Draft chapters |
+| 5.1 | **Skeleton**: one `.tex` per chapter in `latex/submittal/`, built by `make report` with the 2024 course template (`timet.sty`); the 2024 figures checked for lab and personal details and moved to `latex/figures/2024/`; the references cut to those cited; name, student number and email in an untracked `latex/author.tex` | Report that builds, empty chapters |
+| 5.2 | Chapters 1–4: introduction, X-ray CT in brief, rods and scans (`Sample3` is the 2024 rod turned down at its tip, photo `latex/figures/Puikko.pdf`; its scan settings from the metadata of its scan folder), the 2024 campaign (shortened and corrected from the 2024 report). Instrument and software brands are named; the rod provider is not | Draft chapters |
 | 5.3 | Chapter 5: noise and denoising | Draft chapter |
 | 5.4 | Chapter 6: grey levels and materials | Draft chapter |
 | 5.5 | Chapter 7: the search for air pockets; appendix B, the candidate list | Draft chapter |

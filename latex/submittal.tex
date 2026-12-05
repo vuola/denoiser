@@ -1,0 +1,130 @@
+%%
+%% Submittal: the 2024 micro-CT scans of glass-fibre rods and the search
+%% for air bubbles in Sample3 (phase 5 of the project, README section 4;
+%% chapter structure and page budget in docs/log.md chapter 24).
+%%
+%% Built with `make report` (latexmk on the second machine). Chapters are in
+%% submittal/, one file each. Name, student number and email are read from
+%% the untracked file author.tex (see author.tex.example); without it the
+%% title page shows placeholders.
+%%
+%% Layout: the 2024 course template (ctscan.tex, after I. Eames, version 2,
+%% 26 March 2024).
+%%
+
+\documentclass[11pt]{article}
+\usepackage{fancyhdr}
+\usepackage{expl3,xparse,xcoffins,titling}
+\usepackage{wrapfig}
+\ExplSyntaxOn
+\coffin_new:N \l_my_abstract_coffin
+\dim_zero_new:N \l_my_width_dim
+\keys_define:nn { my / abstract }
+  {
+    width .code:n = {
+      \dim_set:Nn \l_my_width_dim {#1\textwidth}
+    }
+  }
+\NewDocumentCommand \myabstract { O {width=.8} m }{%
+  \keys_set:nn { my / abstract } { #1 }
+  \SetVerticalCoffin \l_my_abstract_coffin {\l_my_width_dim} {#2}
+  \renewcommand\maketitlehookd{%
+    \mbox{}\medskip\par
+    \centering
+    \TypesetCoffin \l_my_abstract_coffin
+  }
+}
+\ExplSyntaxOff
+\usepackage[document]{ragged2e}
+\usepackage{geometry}
+\geometry{
+  a4paper,
+  total={170mm,257mm},
+  left=17.5mm,
+  right=17.5mm,
+  bottom=15mm,
+  top=15mm,
+  headheight=14pt
+}
+
+\usepackage[utf8]{inputenc}
+\usepackage{timet,color}
+\usepackage{nomencl}
+\setlength{\nomitemsep}{-\parsep}
+\usepackage{graphicx}
+\usepackage[urlcolor=blue,citecolor=black,linkcolor=black]{hyperref}
+\usepackage[english]{babel}
+\usepackage{times}
+\usepackage{amsmath}
+\usepackage{textcomp}
+\usepackage{multicol}
+\usepackage[export]{adjustbox}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{zref-savepos}
+\makenomenclature
+
+% ---------------------------------------------------------------------------
+% Units and names used throughout
+\newcommand{\um}{\,\textmu m}
+\newcommand{\x}{\ensuremath{\times}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Page budget: \chapterstart{key} marks where a chapter begins, so that
+% run/page_budget.py can measure each chapter against its budget from the
+% .aux file.
+\newcommand{\chapterstart}[1]{\zsavepos{budget-#1}\label{budget-#1}}
+
+% Plan notes: what a chapter is to hold, shown in grey while drafting.
+% Set \plannotesfalse for the final PDF.
+\newif\ifplannotes
+\plannotestrue
+\newcommand{\plan}[1]{\ifplannotes{\color[gray]{0.45}\itshape Plan: #1\par}\fi}
+
+% Author details, kept out of the public repository
+\IfFileExists{author.tex}{\input{author.tex}}{%
+  \newcommand{\reportauthor}{Author}%
+  \newcommand{\reportid}{}%
+  \newcommand{\reportaffiliation}{University}%
+  \newcommand{\reportemail}{}%
+}
+
+\begin{document}
+
+\title{\bf \Huge Air bubbles in glass-fibre rods:\\ a micro-CT study}
+\author{{\bf \Large \reportauthor\ \reportid}\\
+  \reportaffiliation\\
+  \reportemail}
+\date{\today}
+
+\input{submittal/00_abstract}
+
+\maketitle
+
+\pagestyle{fancy}
+\fancyhead[L]{MATR310 Laboratory Exercises}
+
+\input{submittal/nomenclature}
+\printnomenclature
+
+\input{submittal/01_introduction}
+\input{submittal/02_xray_ct}
+\input{submittal/03_rods_scans}
+\input{submittal/04_campaign_2024}
+\input{submittal/05_noise_denoising}
+\input{submittal/06_grey_levels}
+\input{submittal/07_air_pockets}
+\input{submittal/08_discussion}
+\input{submittal/09_conclusions}
+\input{submittal/declarations}
+
+\appendix
+\input{submittal/appendix_a_toolkit}
+\input{submittal/appendix_b_candidates}
+
+\chapterstart{references}
+\bibliographystyle{ieeetr}
+\bibliography{submittal}
+
+\chapterstart{end}
+\end{document}

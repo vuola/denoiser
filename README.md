@@ -45,6 +45,7 @@ every test is kept only if it helps to answer it.
 | Artefacts | Told apart from air pockets by the size limit, the bubble test, checking each candidate on slice images, and comparing the rate of candidates in the middle of the scan with the rate near its ends. Candidates at the border of the analysis region (bore-hole rim, surface band) are reported as unresolved |
 | Large volumes | Read and written piece by piece (slices for the mean along z, tiles with a margin for NLM); the scan does not fit in memory. Results equal those of filtering the whole scan at once |
 | Filtering | One command, `denoiser run`, with the method as a setting; every run writes `run_record.txt` with every setting. NLM works on the stored values, so sigma and h are in stored units |
+| Submittal | `latex/submittal.tex` in the 2024 course template, one file per chapter in `latex/submittal/`, references in `latex/submittal.bib` (style `ieeetr`); `make report` builds it and prints the pages per chapter against the budget of log ch. 24.2 (`run/page_budget.py`). Plans show as grey notes until `\plannotesfalse`. Figures copied from publications stay out of the repository; own drawings replace them. Numbers are written by hand and checked against `run/` in the read-through. SVG charts are converted to PDF for the report |
 
 ## 4. Plan
 
@@ -56,7 +57,6 @@ reviewed as before and shows the pages per chapter against the budget.
 
 | Step | Content | Result |
 |---|---|---|
-| 5.1 | **Skeleton**: one `.tex` per chapter in `latex/submittal/`, built by `make report` with the 2024 course template (`timet.sty`); the 2024 figures checked for lab and personal details and moved to `latex/figures/2024/`; the references cut to those cited; name, student number and email in an untracked `latex/author.tex` | Report that builds, empty chapters |
 | 5.2 | Chapters 1–4: introduction, X-ray CT in brief, rods and scans (`Sample3` is the 2024 rod turned down at its tip, photo `latex/figures/Puikko.pdf`; its scan settings from the metadata of its scan folder), the 2024 campaign (shortened and corrected from the 2024 report). Instrument and software brands are named; the rod provider is not | Draft chapters |
 | 5.3 | Chapter 5: noise and denoising | Draft chapter |
 | 5.4 | Chapter 6: grey levels and materials | Draft chapter |
@@ -73,7 +73,8 @@ make test                 # unit tests
 make test SANITIZE=1      # with address and undefined-behaviour checks (Linux)
 make bruteforce           # reference filter -> build/denoiser_bruteforce
 make remote-test          # tests of the last commit on the second machine
-make report               # phase report -> latex/phase1.pdf, built on the second machine
+make report               # submittal -> latex/submittal.pdf and its page budget, built on the second machine
+make report REPORT=phase1 # phase 1 report -> latex/phase1.pdf
 ```
 
 ```
@@ -150,3 +151,4 @@ Nothing.
 | D | Decision: mean along z (R = 8) is the filter method, NLM a check; phase 5 dropped; fibre drift measured | [ch. 21](docs/log.md#21-decision-point-d--nlm-or-mean-along-z) |
 | 4.5 | Search for air pockets, `denoiser pockets`; results at volume limits; calibration in sectors with epoxy from resin pools | [ch. 22](docs/log.md#22-step-45--search-for-air-pockets) |
 | 4.6 | Bubble test (roundness, 20-slice darkness check) against bubbles pasted into the scan; detection limit; air level measured | [ch. 23](docs/log.md#23-step-46--validation-and-the-bubble-test) |
+| 5.1 | Skeleton of the submittal in the 2024 course template; page budget per chapter; author details in an untracked file; 2024 figures checked | [ch. 25](docs/log.md#25-step-51--skeleton-of-the-submittal) |

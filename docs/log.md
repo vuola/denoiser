@@ -33,6 +33,7 @@ in [README.md](../README.md).**
 | 22 | Step 4.5: search for air pockets | Done, committed |
 | 23 | Step 4.6: validation and the bubble test | Done, committed |
 | 24 | Plan for the submittal | Reviewed and approved |
+| 25 | Step 5.1: skeleton of the submittal | Done, committed |
 
 ---
 
@@ -4567,3 +4568,77 @@ other darkness readings), the step history.
    projections at 20 µm) has no files to check against.
 3. **Names:** the instrument and software brands appear in the report; the
    name of the provider of the glass-fibre rods does not.
+
+## 25. Step 5.1 — Skeleton of the submittal
+
+Status: **done, committed.**
+
+The frame for the submittal of chapter 24: a report that builds, in the
+2024 course template, with every chapter in place and its plan shown, and
+a way to see each chapter's length against its budget.
+
+### 25.1 Files
+
+| File | Content |
+|---|---|
+| `latex/submittal.tex` | Main file: the preamble of the 2024 template (`ctscan.tex`), the title page, the nomenclature, the chapters, the appendices, the references |
+| `latex/submittal/*.tex` | One file per chapter (`01_introduction.tex` … `09_conclusions.tex`, `declarations.tex`, `appendix_a_toolkit.tex`, `appendix_b_candidates.tex`), the abstract (`00_abstract.tex`) and the nomenclature entries (`nomenclature.tex`) |
+| `latex/submittal.bib` | References: the four the 2024 report cites, and Buades et al. 2005 and 2011 (NLM) and Schindelin et al. 2012 (Fiji) |
+| `latex/timet.sty` | The 2024 template's font file, unchanged |
+| `latex/latexmkrc` | Lets latexmk build the nomenclature list |
+| `latex/author.tex.example` | What the untracked `latex/author.tex` holds: name, student number, affiliation, email |
+| `latex/figures/2024/` | The 2024 figures made by the author (section 25.3) |
+| `run/page_budget.py` | Pages per chapter against the budget of section 24.2 |
+| `makefile` | `make report` builds `submittal` by default (`REPORT=phase1` for the phase 1 report), leaves `latex/2024_report/` out of what it sends, fetches the `.aux` and prints the page budget |
+| `.gitignore` | `latex/author.tex` and `latex/2024_report/` |
+
+### 25.2 Template and build
+
+The preamble is the template's, with `inputenc` (the chapters are UTF-8),
+`amsmath`, `textcomp` and `zref-savepos` added and the lorem-ipsum package
+left out. `headheight` is set to 14 pt, which removes the template's
+warning about the header. The bibliography style is `ieeetr`, the one
+commented out in the template, because `IEEEtran.bst` is not installed on
+the second machine; the two differ only in details of layout.
+
+Each chapter begins with `\chapterstart{key}`, which saves the page and the
+height on the page where the chapter starts. `run/page_budget.py` reads
+these from the `.aux` file and prints the length of each chapter to a tenth
+of a page, flagging chapters more than a quarter page over their budget.
+`\plan{...}` prints the plan of a chapter in grey italics while drafting;
+`\plannotesfalse` in the main file hides all of them for the final PDF.
+
+The skeleton builds without errors (bibtex reports that nothing is cited
+yet). It is 2 pages: the title page with the abstract plan and the
+nomenclature, then the chapter headings with their plans.
+
+### 25.3 The 2024 figures
+
+Checked one by one for lab details and personal data:
+
+| Figure | New name | Verdict |
+|---|---|---|
+| Attenuation sketch (`xrayAbsorption.pdf`) | `attenuation_sketch.pdf` | Own drawing; kept |
+| Instrument photo (`goodOverviewLarge.jpg`) | `instrument.jpg` | Shows only the instrument and its controls (the model name is visible, as wanted); kept |
+| Samples 1 and 2 at 20 µm | `20um/overview_samples1_2.png` | Kept |
+| Ten crops at 20 µm | `20um/sample{1,2}{a–e}_slice{N}.png` | Kept |
+| Slice of sample 1 at 5 µm, median along z (file name held the machine type) | `5um/sample1_slice239_median16.png` | Kept, renamed |
+| Ten crops at 5 µm, two histograms | `5um/...` | Kept |
+| CBCT geometry, reconstruction steps (`CBCT.png`, `imageProcessing.png`) | — | Copied from Withers et al. 2021; not put in the public repository (decision 1) |
+| `Snapshot_Sample1_2_small.png` | — | Not used by the 2024 report; left out |
+
+`latex/figures/Puikko.pdf` (the photo of the turned-down rod, for
+chapter 3) shows the rod only; it is committed with this step.
+
+### 25.4 Decisions, approved in review
+
+1. **The two figures from Withers et al. stay out of the repository.** It
+   is public, and the figures belong to the journal. Chapter 2 gets one
+   drawing of our own of the cone-beam set-up instead (step 5.2); the
+   reconstruction is described in words.
+2. **No script for the numbers.** Numbers are written into the text by hand
+   and checked against `run/` in the read-through (step 5.7); a script to
+   generate them would be one more piece to build and test, for a report
+   that is written once.
+3. **The SVG charts of step 4.6 become PDF** when chapter 7 is written
+   (step 5.5); LaTeX cannot include SVG directly.

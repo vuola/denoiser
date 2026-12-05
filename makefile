@@ -7,8 +7,9 @@
 #   make bruteforce    build the slow definition-based filter -> build/denoiser_bruteforce
 #   make clean         remove all build output
 #   make remote-test   run the tests of the last commit on the remote machine
-#   make report        build a phase report on the remote machine -> latex/<name>.pdf
-#                      (REPORT=phase1 by default)
+#   make report        build a report on the remote machine -> latex/<name>.pdf
+#                      (REPORT=submittal by default, with its page budget;
+#                      REPORT=phase1 for the phase 1 report)
 #   make help          list the targets
 #
 # Options (append to the command, e.g. "make test SANITIZE=1"):
@@ -139,12 +140,15 @@ remote-test:
 # sent (uncommitted changes included) into build/latex/ of the remote clone,
 # so the clone's own files are not touched, and the PDF comes back into
 # latex/.
-REPORT := phase1
+REPORT := submittal
 
 report:
-	tar -cf - latex | ssh $(REMOTE) "rm -rf $(REMOTE_DIR)/build/latex && mkdir -p $(REMOTE_DIR)/build/latex && tar -xf - -C $(REMOTE_DIR)/build/latex"
+	tar -cf - --exclude=latex/2024_report latex | ssh $(REMOTE) "rm -rf $(REMOTE_DIR)/build/latex && mkdir -p $(REMOTE_DIR)/build/latex && tar -xf - -C $(REMOTE_DIR)/build/latex"
 	ssh $(REMOTE) "cd $(REMOTE_DIR)/build/latex/latex && latexmk -pdf -interaction=nonstopmode -halt-on-error $(REPORT).tex > latexmk.out 2>&1 || (tail -40 latexmk.out; exit 1)"
 	ssh $(REMOTE) "cat $(REMOTE_DIR)/build/latex/latex/$(REPORT).pdf" > latex/$(REPORT).pdf
+	@mkdir -p build
+	ssh $(REMOTE) "cat $(REMOTE_DIR)/build/latex/latex/$(REPORT).aux" > build/$(REPORT).aux
+	@if [ "$(REPORT)" = submittal ]; then python run/page_budget.py build/submittal.aux; fi
 
 help:
 	@sed -n '2,17p' makefile

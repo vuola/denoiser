@@ -80,3 +80,6 @@ __pycache__/
 
 # Report PDFs are built on demand with "make report", not tracked
 /latex/*.pdf
+# Submittal: author details and the 2024 report stay local
+/latex/author.tex
+/latex/2024_report/

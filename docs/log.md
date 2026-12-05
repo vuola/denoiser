@@ -4688,7 +4688,8 @@ the description of Fiji beyond its name.
 - **Scan settings:** from the acquisition files (chapter 24.5): 2 × 2
   binned 0.05 mm pixels, about 60 min per 5 µm scan. The 20 µm scans have
   no files; their projections (1 000, sample 1) are from the 2024 report,
-  and their scan time is the project owner's estimate of about 2 hours
+  and their scan time is the project owner's estimate of about 60 min
+  (first given as about 2 hours, corrected by the author)
   (the 1 000 s of the 2024 report is dropped).
 - The interpretation of the histograms is sharper than in 2024: a 100 µm
   cube is mostly fibres and resin, and the noise is as wide as the
@@ -4700,7 +4701,8 @@ the description of Fiji beyond its name.
 2. The instrument name: the maker (Waygate Technologies, a Baker Hughes
    business) spells it "Phoenix nanotom" (models nanotom m and nanotom
    HR), so the text stands.
-3. The 20 µm scan time is not known; about 2 hours is the estimate, marked
+3. The 20 µm scan time is not known; about 60 min is the estimate (first
+   about 2 hours, corrected by the author), marked
    as such in table 1.
 
 ### 26.5 Decisions, approved in review

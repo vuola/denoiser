@@ -230,7 +230,8 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
         settings.noise_distance < 1 || !(settings.bin > 0.0) || !(settings.smooth >= 0.0) ||
         !(settings.fit_half_width > 0.0) || !(settings.min_separation > 0.0) ||
         !(settings.max_separation > settings.min_separation) || !(settings.bore_air_radius >= 0.0) ||
-        settings.sectors < 1 || settings.pool_radius < 0) {
+        settings.sectors < 1 || settings.pool_radius < 0 ||
+        !(settings.outside_band_outer > settings.outside_band_inner) || !(settings.fov_margin >= 0.0)) {
         throw std::invalid_argument("a calibration setting is out of range");
     }
 
@@ -257,6 +258,13 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
         std::vector<std::int64_t> air_hist(value_bins, 0);
         std::vector<std::int64_t> air_diff(diff_bins, 0);
         std::int64_t air_voxels = 0;
+        double air_radius_sum = 0.0;
+        std::vector<std::int64_t> out_hist(value_bins, 0);
+        std::int64_t out_voxels = 0;
+        double out_radius_sum = 0.0;
+        const double out_r0 = region.rod_radius + settings.outside_band_inner;
+        const double out_r1 = region.rod_radius + settings.outside_band_outer;
+        const double fov_r = 0.5 * std::min(size.width, size.height) - settings.fov_margin;
 
         for (int z = z0; z <= z1; ++z) {
             const std::vector<Span> spans = analysisRegionSpans(region, size, z);
@@ -286,6 +294,24 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
                     if (in_air(x, y)) {
                         ++air_hist[valueBin(slice[y * w + x], settings.bin, value_bins)];
                         ++air_voxels;
+                        air_radius_sum += std::hypot(x - rx, y - ry);
+                    }
+                }
+            }
+            if (settings.measured_air) {
+                const double cx = 0.5 * (size.width - 1), cy = 0.5 * (size.height - 1);
+                const int oy0 = std::max(0, static_cast<int>(std::floor(ry - out_r1)));
+                const int oy1 = std::min(size.height - 1, static_cast<int>(std::ceil(ry + out_r1)));
+                const int ox0 = std::max(0, static_cast<int>(std::floor(rx - out_r1)));
+                const int ox1 = std::min(size.width - 1, static_cast<int>(std::ceil(rx + out_r1)));
+                for (int y = oy0; y <= oy1; ++y) {
+                    for (int x = ox0; x <= ox1; ++x) {
+                        const double r = std::hypot(x - rx, y - ry);
+                        if (r >= out_r0 && r < out_r1 && std::hypot(x - cx, y - cy) <= fov_r) {
+                            ++out_hist[valueBin(slice[y * w + x], settings.bin, value_bins)];
+                            ++out_voxels;
+                            out_radius_sum += r;
+                        }
                     }
                 }
             }
@@ -413,7 +439,18 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
         const MaterialPeaks air_peaks = findMaterialPeaks(air_hist, kValueFirst, settings);
         air.peak = air_peaks.glass_found ? air_peaks.glass : kNaN;
         air.noise = sigmaFromDifferences(air_diff, -kDifferenceLimit, settings.bin);
+        air.radius = air_voxels > 0 ? air_radius_sum / air_voxels : kNaN;
         result.bore.push_back(air);
+        if (settings.measured_air) {
+            OutsideAir o;
+            o.first_slice = z0;
+            o.last_slice = z1;
+            o.voxels = out_voxels;
+            const MaterialPeaks out_peaks = findMaterialPeaks(out_hist, kValueFirst, settings);
+            o.peak = out_peaks.glass_found ? out_peaks.glass : kNaN;  // its highest peak
+            o.radius = out_voxels > 0 ? out_radius_sum / out_voxels : kNaN;
+            result.outside.push_back(o);
+        }
 
         // k from the bore-hole air and the ring of this slab nearest to it,
         // all sectors together.
@@ -445,18 +482,43 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
         result.slab_ratio.push_back(k);
     }
 
-    std::vector<double> used;
+    std::vector<double> used, inner, inner_r;
     for (std::size_t s = 0; s < result.bore.size(); ++s) {
         if (result.bore[s].first_slice >= settings.ratio_first_slice &&
             result.bore[s].last_slice <= settings.ratio_last_slice) {
             used.push_back(result.slab_ratio[s]);
+            inner.push_back(result.bore[s].peak);
+            inner_r.push_back(result.bore[s].radius);
         }
     }
     result.ratio = median(used);
-    for (LevelCell& c : result.cells) {
-        if (c.peaks.epoxy_found && c.peaks.glass_found && result.ratio > 1.0) {
-            c.air = c.peaks.epoxy - (c.peaks.glass - c.peaks.epoxy) / (result.ratio - 1.0);
+    if (!settings.measured_air) {
+        for (LevelCell& c : result.cells) {
+            if (c.peaks.epoxy_found && c.peaks.glass_found && result.ratio > 1.0) {
+                c.air = c.peaks.epoxy - (c.peaks.glass - c.peaks.epoxy) / (result.ratio - 1.0);
+            }
         }
+        return result;
+    }
+    result.inner_air = median(inner);
+    result.inner_radius = median(inner_r);
+    if (std::isnan(result.inner_air) || std::isnan(result.inner_radius)) {
+        throw std::invalid_argument("calibration: no bore-hole air within the ratio slices");
+    }
+    for (LevelCell& c : result.cells) {
+        const OutsideAir* o = nullptr;
+        for (const OutsideAir& oa : result.outside) {
+            if (oa.first_slice == c.first_slice) {
+                o = &oa;
+            }
+        }
+        if (o == nullptr || std::isnan(o->peak) || !(o->radius > result.inner_radius)) {
+            throw std::invalid_argument("calibration: no air outside the rod in slices " +
+                                        std::to_string(c.first_slice) + "-" + std::to_string(c.last_slice));
+        }
+        const double r = 0.5 * (c.r_inner + c.r_outer);
+        c.air = result.inner_air +
+                (o->peak - result.inner_air) * (r - result.inner_radius) / (o->radius - result.inner_radius);
     }
     return result;
 }
@@ -496,6 +558,13 @@ std::string calibrationCsv(const Calibration& c) {
         out << ",,,," << std::setprecision(4);
         number(s < c.slab_ratio.size() ? c.slab_ratio[s] : kNaN);
         out << std::setprecision(1) << "\n";
+    }
+    for (const OutsideAir& o : c.outside) {
+        out << "outside_air," << o.first_slice << "," << o.last_slice << ",";
+        number(o.radius);
+        out << ",,,," << o.voxels << ",,,";
+        number(o.peak);
+        out << ",,,,,\n";
     }
     return out.str();
 }

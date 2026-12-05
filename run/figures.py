@@ -15,6 +15,8 @@ Scans used (local, not in git):
     data/RAW/Sample3                             the raw scan
     data/filtered/Sample3_zmean_r8               denoiser run --method zmean --radius 8
     data/labels/Sample3_zmean_labels.vol         denoiser classify ... --labels
+    data/pasted/Sample3_bubbles                  python run/paste_bubbles.py
+    data/pasted/Sample3_bubbles_zmean_r8         denoiser run --method zmean --radius 8 on it
 
 Usage (from the repository root):
     python run/figures.py                      all figures
@@ -38,6 +40,8 @@ RAW = "data/RAW/Sample3"
 ZMEAN = "data/filtered/Sample3_zmean_r8"
 REGION = "run/region/sample3_region.txt"
 LABELS = "data/labels/Sample3_zmean_labels.vol"
+PASTED = "data/pasted/Sample3_bubbles"
+PASTED_ZMEAN = "data/pasted/Sample3_bubbles_zmean_r8"
 BORDER_COLOUR = (255, 190, 0)
 LABEL_COLOURS = [(0, 0, 0), (230, 40, 40), (90, 90, 90), (215, 215, 215)]  # outside, air, epoxy, glass
 
@@ -96,6 +100,20 @@ FIGURES = {
     "pocket_nlm": [(RAW, "z", 659, (493, 1063, 100, 100), 1, 3),
                    (ZMEAN, "z", 659, (493, 1063, 100, 100), 1, 3),
                    ("data/filtered/nlm_b2", "z", 59, (51, 123, 100, 100), 1, 3)],
+    # Step 4.6: the two candidates that pass the bubble test (ids 11 and 26
+    # of run/pockets/sample3_pockets.csv) and a pasted tube 8 voxels wide
+    # (bubble 122 of run/bubbles/pasted_bubbles.csv) for comparison: a slice
+    # through each (raw, mean along z) and a section along z over 100 slices
+    # around it (mean along z).
+    "void_candidate_11": [(RAW, "z", 1838, (898, 453, 100, 100), 1, 3),
+                          (ZMEAN, "z", 1838, (898, 453, 100, 100), 1, 3),
+                          (ZMEAN, "y", 503, (898, 1788, 100, 100), 1, 3)],
+    "void_candidate_26": [(RAW, "z", 449, (1445, 1410, 100, 100), 1, 3),
+                          (ZMEAN, "z", 449, (1445, 1410, 100, 100), 1, 3),
+                          (ZMEAN, "y", 1460, (1445, 399, 100, 100), 1, 3)],
+    "pasted_tube": [(PASTED, "z", 1543, (1763, 1243, 100, 100), 1, 3),
+                    (PASTED_ZMEAN, "z", 1543, (1763, 1243, 100, 100), 1, 3),
+                    (PASTED_ZMEAN, "y", 1293, (1763, 1493, 100, 100), 1, 3)],
 }
 
 

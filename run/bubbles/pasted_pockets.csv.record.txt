@@ -1,0 +1,20 @@
+denoiser 4.6.0 pockets
+command = denoiser pockets data/pasted/Sample3_bubbles --levels run/calibration/sample3_levels.csv --region run/region/sample3_region.txt --out run/bubbles/pasted_pockets.csv --voxels data/pockets/pasted_pocket_voxels.csv --voxels-min 1
+raw = data/pasted/Sample3_bubbles/Sample3_bubbles.vol
+levels = run/calibration/sample3_levels.csv
+region file = run/region/sample3_region.txt
+slices = 250 2000
+bore axis = 1119.06 1106.69 0.020035 0.007838
+bore exclusion radius = 260
+rod axis = 1133.61 1065.17 0.014944 0.005735
+rod radius = 1038.5
+surface band = 100
+seed = mean of 7x7x7 raw voxels at least 6 noise units below the local epoxy level; noise of the mean = 0.155 * noise of one voxel
+extent = voxels within the cube of a seed whose 3x3x3 mean lies below (air + epoxy) / 2
+pockets = 26-connected, holding at least one seed
+voxels of pockets of at least 1 voxels = data/pockets/pasted_pocket_voxels.csv
+voxel edge (um) = 2.5
+voxels searched = 4473256961
+seed voxels = 330772
+pockets = 4069
+seconds = 231.3

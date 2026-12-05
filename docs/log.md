@@ -31,6 +31,7 @@ in [README.md](../README.md).**
 | 20 | Step 4.4: classification | Done, committed |
 | 21 | Decision point D: NLM or mean along z | Done, committed |
 | 22 | Step 4.5: search for air pockets | Done, committed |
+| 23 | Step 4.6: validation and the bubble test | Done, committed |
 
 ---
 
@@ -4150,3 +4151,295 @@ found; the summary rows). The calibration test now has resin pools of 6 ×
 6 voxels with brighter rims, and checks that epoxy comes from the pools,
 that `epoxy_all` lies higher, and that a run without pools falls back to
 all voxels.
+
+## 23. Step 4.6 — Validation and the bubble test
+
+Status: **done, committed.**
+
+Step 4.5 found dark regions in the rod and gave them side by side at
+volume limits. This step asks two questions of them that a reader can
+check on a picture: **is the region round, like a bubble, or star-shaped,
+like a gap between fibres?** And **is it as dark as air?** To show what a
+real bubble looks like to the search and to both measures, artificial
+bubbles cut out of the bore-hole air were pasted into a copy of the scan
+and searched in the same way. On the way the air level of step 4.3 turned
+out to be wrong near the surface and was replaced by air measured in the
+scan.
+
+### 23.1 Main results
+
+1. **Two candidates look like thin voids along the fibres:** ids 11 and 26
+   of `run/pockets/sample3_pockets.csv` (2 383 and 1 759 voxels). In each,
+   the darkest spot sits in the same place, to within one or two voxels,
+   over about 60 slices (0.15 mm), and reads at or below the air level
+   there; checked 20 slices away it is still as dark (98 % and 102 % of the
+   way from epoxy to air). Their roundness (0.81, 0.85) lies at the low end
+   of the pasted bubbles. The void itself is narrow, a few voxels (about 10
+   µm) across, inside a resin channel; the candidate around it also holds
+   dark resin. Both lie well inside the rod (radius 611 and 529, slices
+   1 838 and 449).
+2. **Three more pass the darkness check but lie at the border of the
+   analysis region** (ids 2, 424 and 35: the damaged rim of the bore hole
+   and the surface band). They stay unresolved: the scan is disturbed
+   there.
+3. **The other candidates are darker resin, not air.** Of the 41
+   candidates long enough for a reliable check (500 voxels or more, 20
+   checks or more), the median reads 18 % of the way from epoxy to air, and
+   none of the other large ones exceeds 36 %. Their roundness is 0.53–0.81
+   (2 000 voxels or more, median 0.73) against 0.77–0.95 for the pasted
+   bubbles (median 0.90).
+4. **What the search finds** (pasted into the real scan, real noise and
+   fibres): balls 25 µm (10 voxels) across and larger nearly always (7 or 8
+   of 8), 20 µm and smaller never; ellipsoids 20 µm wide and three times as
+   long 7 of 8; straight tubes along z 20 µm wide 6 of 8, 30 µm 8 of 8,
+   15 µm 1 of 8, 10 µm none. The volume it reports is 47–84 % of the true
+   volume (the blurred edge is lost; most for thin shapes).
+5. **The air level of step 4.3 was too high near the surface.** It came
+   from the bore-hole air through the ratio k, which assumes that air
+   brightens towards the surface as epoxy and glass do. Air outside the rod
+   reads 13 610–13 860, below the bore-hole air (14 320), not above it. The
+   air level is now the bore-hole air on the inside and the air around the
+   rod on the outside, linear in radius in between: 14 240 in the ring next
+   to the bore hole down to 13 880 in the outer ring. Epoxy now lies 870
+   (inner ring) to 1 700 counts (outer ring) above air, 0.97–2.07 noise
+   units; step 4.3 had 790–850.
+6. **Results at the volume limits, with the measured air level:**
+
+   | Volume limit (voxels) | Equivalent diameter (µm) | Candidates | Share of region (ppm) |
+   |---|---|---|---|
+   | all | — | 3 977 | 337 |
+   | 500 | 25 | 733 | 139 |
+   | 1 000 | 31 | 153 | 51 |
+   | 2 000 | 39 | 18 | 11.9 |
+   | 4 000 | 49 | 2 | 2.9 |
+   | 8 000 | 62 | 1 | 2.0 |
+   | 16 000 | 78 | 0 | 0 |
+
+   The seeds are unchanged (they depend on epoxy and noise only); the lower
+   air level makes the extent of each candidate smaller, so fewer pass each
+   limit than in step 4.5 (45 at 2 000 voxels, 4 at 4 000).
+7. **Classification (step 4.4) with the measured air:** glass 72.6 %
+   (unchanged), epoxy 26.2 %, air 1.3 % (was 2.7 %).
+
+### 23.2 What was added
+
+| File | Purpose |
+|---|---|
+| `include/calibration.hpp`, `src/calibration.cpp` | Air level from the measured air (default): bore-hole air inside, air around the rod outside (a band 30–100 voxels beyond the surface, leaving out the outer 40 voxels of the field of view), linear in radius. `--air ratio` keeps the step 4.3 method. New table lines `outside_air` |
+| `include/pocket_search.hpp`, `src/pocket_search.cpp` | The voxels of the pockets can be kept (`keep_voxels_min`) and written as CSV (`pocketVoxelsCsv`) |
+| `src/main.cpp` | `denoiser calibrate --air measured\|ratio`; `denoiser pockets --voxels FILE [--voxels-min N]` |
+| `run/paste_bubbles.py` | Pastes 136 artificial bubbles cut out of the bore-hole air into a copy of the raw scan (local, `data/pasted/`); writes `run/bubbles/pasted_bubbles.csv` |
+| `run/bubble_test.py` | Roundness and darkness (20-slice check) of the candidates of 500 voxels or more and of the pasted bubbles found; `run/bubbles/bubble_test.csv`, `detection.csv` |
+| `run/bubble_figures.py` | The two charts as SVG (section 23.5) |
+| `run/figures.py` | Figures of the two void candidates and of a pasted tube |
+| `tests/test_calibration.cpp`, `tests/test_pocket_search.cpp` | Measured air; kept voxels |
+| `run/calibration/`, `run/classification/`, `run/pockets/` | Run again with the measured air |
+
+The program version is now 4.6.0. The voxel lists (`data/pockets/`) and
+the pasted copy with its mean along z (`data/pasted/`, 2 × 24 GB) stay
+local.
+
+### 23.3 The air level
+
+The derived air of step 4.3 put air in the outer ring at 14 740, 500–900
+counts above any air the scan shows. Measured in the mean along z:
+
+| Where | Air |
+|---|---|
+| Bore hole (within 140 voxels of its axis), slices 250–1 499 | 14 270–14 400 (median 14 321) |
+| Around the rod, 30–100 voxels beyond its surface, inside the field of view | 13 610 (slices 250–374), 13 760–13 860 (all others) |
+| Derived from k (step 4.3), outer ring | 14 740 |
+
+Just outside the rod the air reads a little lower still (an undershoot at
+the edge), and near the edge of the field of view higher, by up to 2 000
+where the rod comes within 28 voxels of the slice border; the band and the
+margin keep both out. The brightening of epoxy and glass towards the
+surface (by about 480 and 780) is an effect of the materials in the beam;
+air does not take part in it. With no air inside the rod to measure, the
+level in between is taken as linear in radius between the two measured
+airs. In the outer ring this puts air about 850 counts lower than before.
+
+| Ring | Air (measured) | Epoxy − air | In noise units |
+|---|---|---|---|
+| 200–300 | 14 240 | 871 | 0.97 |
+| 300–400 | 14 187 | 1 009 | 1.11 |
+| 400–500 | 14 133 | 1 125 | 1.25 |
+| 500–600 | 14 080 | 1 214 | 1.35 |
+| 600–700 | 14 026 | 1 303 | 1.47 |
+| 700–800 | 13 973 | 1 412 | 1.62 |
+| 800–900 | 13 919 | 1 565 | 1.86 |
+| 900–938 | 13 882 | 1 704 | 2.07 |
+
+What it changes: the extent of a candidate (voxels below the midpoint of
+air and epoxy) and the air label of the classification lie further below
+epoxy in the outer rod, and the darkness scale of section 23.4 reaches
+further. The seed criterion (6 noise units below epoxy) does not use the
+air level; in the outer ring a seed now lies only about halfway to air,
+which is why candidates remain more frequent towards the surface (1 082 in
+ring 800–900 against 34 in ring 200–300).
+
+### 23.4 The two measures
+
+**Roundness.** In every slice of a candidate: its area, holes filled,
+divided by the area of a rubber band stretched around it (its convex
+outline). A disc gives about 1, a star-shaped gap between fibres much less.
+The candidate's roundness is the area-weighted mean over its slices of 20
+voxels or more. The outline is that of the voxels the search kept, so it is
+ragged by noise; a pasted ball reaches about 0.90, not 1.
+
+**Darkness, by the 20-slice check.** 0 % at the local epoxy level, 100 % at
+the local air level. A first attempt measured the darkness of the
+candidate's own voxels and gave 100–270 % for nearly every candidate,
+darker than air: the search keeps exactly the voxels where the noise
+happens to be dark (the noise of one voxel is about one epoxy–air step), so
+any measure on those voxels reads as air, whatever the region is. Measuring
+inside the rubber band or over the candidate's footprint did not help
+enough. The check avoids the bias: in each slice of the candidate find the
+darkest spot (3 × 3 voxels of the mean along z) within it, then read the
+same spot 20 slices up and 20 slices down, where the mean along z (17
+slices) holds none of the same voxels and the noise is new. A real cavity
+running along z is still there; a dip of the noise is not. Only checks that
+still fall within the candidate count, so a candidate must be at least 21
+slices long; darkness is the mean over all its checks.
+
+The check reads 79–110 % (median 93 %) for pasted straight tubes along z,
+so a real long void reads close to 100 %. Pasted ellipsoids read less
+(median 50 %), because they taper towards their ends and the spot 20 slices
+away lies near or beyond the end. Compact candidates (shorter than 21
+slices) are judged by roundness alone.
+
+### 23.5 Candidates against pasted bubbles
+
+![Roundness](../latex/figures/bubble_roundness.svg)
+
+*`bubble_roundness.svg`: roundness of the 18 candidates of 2 000 voxels or
+more and of the 85 pasted bubbles found.*
+
+![Darkness against roundness](../latex/figures/bubble_scatter.svg)
+
+*`bubble_scatter.svg`: darkness (20-slice check) against roundness for the
+candidates of 500 voxels or more that are long enough for the check (127)
+and the pasted bubbles (squares). The shaded corner starts at the lowest 5
+% of the pasted tubes. Candidates darker than 75 % with 20 checks or more
+carry their id.*
+
+The candidates of 2 000 voxels or more, and candidate 26:
+
+| Id | Voxels | Size x × y × z | Radius | Slice | Roundness | Darkness (checks) | Verdict |
+|---|---|---|---|---|---|---|---|
+| 1 | 8 768 | 25 × 36 × 159 | 886 | 1 126 | 0.74 | 36 % (278) | Dark resin pool, star-shaped |
+| 2 | 4 175 | 21 × 19 × 66 | 235 | 1 273 | 0.71 | 86 % (92) | At the damaged rim of the bore hole: unresolved |
+| 3 | 3 284 | 27 × 36 × 17 | 830 | 1 290 | 0.68 | — | Star-shaped: not a bubble |
+| 4 | 3 067 | 23 × 33 × 46 | 832 | 1 700 | 0.76 | 5 % (52) | Dark resin |
+| 5 | 2 723 | 27 × 30 × 30 | 900 | 651 | 0.76 | −8 % (20) | Dark resin |
+| 6 | 2 658 | 25 × 31 × 32 | 767 | 1 908 | 0.68 | 0 % (24) | Dark resin |
+| 7 | 2 643 | 22 × 30 × 29 | 780 | 1 380 | 0.61 | 12 % (18) | Dark resin, star-shaped |
+| 8 | 2 568 | 21 × 34 × 52 | 768 | 519 | 0.73 | 22 % (64) | Dark resin |
+| 9 | 2 527 | 25 × 25 × 20 | 754 | 930 | 0.73 | — | Star-shaped: not a bubble |
+| 10 | 2 424 | 26 × 20 × 34 | 296 | 504 | 0.67 | 23 % (28) | Dark resin |
+| 11 | 2 383 | 11 × 12 × 64 | 611 | 1 838 | 0.81 | 98 % (88) | **Thin void along the fibres, likely** |
+| 12 | 2 337 | 29 × 27 × 14 | 779 | 1 466 | 0.64 | — | Star-shaped: not a bubble |
+| 13 | 2 319 | 18 × 44 × 16 | 885 | 1 848 | 0.53 | — | Star-shaped: not a bubble |
+| 14 | 2 304 | 19 × 27 × 24 | 475 | 1 022 | 0.78 | 23 % (8) | Dark resin |
+| 15 | 2 283 | 17 × 19 × 52 | 814 | 1 378 | 0.72 | 13 % (64) | Dark resin |
+| 16 | 2 275 | 25 × 19 × 30 | 602 | 659 | 0.79 | 0 % (20) | Dark resin |
+| 17 | 2 146 | 24 × 24 × 18 | 545 | 474 | 0.80 | — | Compact, roundish: unresolved by darkness |
+| 18 | 2 122 | 25 × 23 × 28 | 880 | 1 265 | 0.75 | 17 % (16) | Dark resin |
+| 26 | 1 759 | 10 × 13 × 59 | 529 | 449 | 0.85 | 102 % (78) | **Thin void along the fibres, likely** |
+
+In candidates 11 and 26 the darkest spot of the mean along z, slice by
+slice every 8 slices:
+
+| Candidate | Spot (x, y) | Spot value | Checked 20 slices away | Local epoxy / air |
+|---|---|---|---|---|
+| 11 | (946–947, 502–505) | 13 540–13 840 | 13 660–14 530 | 15 260 / 14 070 |
+| 26 | (1 495–1 497, 1 456–1 462) | 13 300–14 080 | 13 190–15 250 | 15 340 / 14 090 |
+
+![Candidate 11](../latex/figures/void_candidate_11.png)
+
+*`void_candidate_11.png`: candidate 11, slice 1 838, 100 × 100 voxels (raw,
+mean along z) and the section y = 503 over slices 1 788–1 887 (mean along
+z). The void is the narrow dark line in the resin channel in the middle of
+the section.*
+
+![Candidate 26](../latex/figures/void_candidate_26.png)
+
+*`void_candidate_26.png`: candidate 26, slice 449 and the section y = 1 460
+over slices 399–498. The dark core runs along the resin channel in the
+middle.*
+
+![A pasted tube](../latex/figures/pasted_tube.png)
+
+*`pasted_tube.png`: a pasted tube 8 voxels (20 µm) wide and 64 slices long,
+for comparison, in the copy of the scan: slice 1 543 and the section y =
+1 293 over slices 1 493–1 592. The tube is twice as wide as the two voids
+and so blacker in the slice.*
+
+### 23.6 What the search finds
+
+Pasted into the real scan at random places in the analysis region (at
+least 60 voxels apart and 40 from any real candidate), 8 of each shape. A
+bubble is found if a candidate holds a voxel within half its width of the
+bubble's centre.
+
+| Shape | Width (µm) | Length (voxels) | Found | Volume found / pasted | Roundness (median) |
+|---|---|---|---|---|---|
+| Ball | 10, 15, 20 | — | 0, 0, 0 of 8 | — | — |
+| Ball | 25 | 10 | 7 of 8 | 318 / 515 | 0.89 |
+| Ball | 30 | 12 | 8 of 8 | 560 / 925 | 0.90 |
+| Ball | 40 | 16 | 8 of 8 | 1 491 / 2 109 | 0.89 |
+| Ball | 50 | 20 | 8 of 8 | 3 046 / 4 169 | 0.92 |
+| Ball | 60 | 24 | 8 of 8 | 5 502 / 7 153 | 0.91 |
+| Ball | 80 | 32 | 8 of 8 | 14 344 / 17 077 | 0.92 |
+| Ellipsoid | 15 | 18 | 0 of 8 | — | — |
+| Ellipsoid | 20 | 24 | 7 of 8 | 366 / 785 | 0.89 |
+| Ellipsoid | 30 | 36 | 8 of 8 | 1 795 / 2 693 | 0.88 |
+| Ellipsoid | 40 | 48 | 8 of 8 | 4 447 / 6 389 | 0.91 |
+| Tube | 10 | 64 | 0 of 8 | — | — |
+| Tube | 15 | 64 | 1 of 8 | 1 474 / 1 885 | 0.79 |
+| Tube | 20 | 64 | 6 of 8 | 1 625 / 3 185 | 0.90 |
+| Tube | 30 | 64 | 8 of 8 | 4 691 / 7 345 | 0.90 |
+
+So the search finds a bubble reliably from about 25–30 µm across, and a
+void along the fibres from about 20–30 µm wide. Voids as narrow as those of
+candidates 11 and 26 (about 10 µm) are at the edge of what it can find:
+others like them may be missed. The pasted copy has 4 069 candidates, 92 more
+than the scan; 85 of them are the bubbles found.
+
+### 23.7 Effect on steps 4.3–4.5
+
+- **Calibration (4.3):** air from measured air; epoxy − air 870–1 700
+  (was 790–850). k (5.96) is still measured and reported but no longer
+  used.
+- **Classification (4.4):** air 1.3 % (was 2.7 %), epoxy 26.2 %, glass
+  72.6 %.
+- **Pocket search (4.5):** the same seeds, smaller extents (section 23.1,
+  item 6). The verdict of step 4.5 that the large candidates are dark resin
+  pools holds for all but two; the "no visible bubble" of step 4.5 does not
+  hold for candidates 11 and 26, which are thin voids rather than bubbles.
+
+### 23.8 Decisions, approved in review
+
+- **Air level from measured air** (bore hole inside, around the rod
+  outside, linear in radius) instead of from k.
+- **The bubble test:** roundness for every candidate, darkness by the
+  20-slice check for candidates at least 21 slices long, each compared with
+  pasted bubbles and tubes in the same scan.
+- **Pasting into the real scan replaces the synthetic phantom** planned for
+  this step: it gives the detection limit in the real noise and fibre
+  structure.
+- **The answer for the report:** two likely thin voids along the fibres
+  (ids 11 and 26, about 10 µm wide and 0.15 mm long, each about 0.02 nl or
+  less), three dark regions at the border of the analysis region left
+  unresolved, no bubble of 30 µm or more (found 8 of 8 when pasted) in the analysis
+  region;
+  the other dark regions are resin of lower density.
+
+### 23.9 Tests
+
+69 test cases, 8 709 checks, pass on both machines, and with the address
+and undefined-behaviour checks on the second machine. New: the measured air
+in the synthetic calibration (bore-hole air, a band of air outside the rod,
+the linear level between, the refusal when no outside air is in view), and
+the kept voxels of the pocket search (all voxels of the largest pocket,
+none of the smaller ones, the CSV).

@@ -25,14 +25,25 @@
 ///   nearest ring (LocalLevels);
 /// - **noise** is sigma of the raw scan, from differences between voxels 4
 ///   apart along z (robust: 1.4826 * MAD / sqrt 2), on a sample of slices;
-/// - **air** follows from epoxy and glass: air = epoxy - (glass - epoxy) /
-///   (k - 1), where k = (glass - air) / (epoxy - air) is the contrast ratio
-///   of the two materials. k is measured once: in each slab, from the air in
-///   the bore hole and the epoxy and glass of the ring nearest to it (all
-///   sectors together); the
-///   median over the slabs that lie within ratio_slices is used for every
-///   cell (in `Sample3` the upper part of the bore hole holds something
-///   other than air, docs/log.md section 19.4).
+/// - **air** is taken from the air the scan shows (measured_air, the
+///   default, docs/log.md chapter 23): the air in the bore hole on the inside
+///   and the air around the rod on the outside, linear in the distance from
+///   the rod axis in between. The bore-hole air is the median over the slabs
+///   that lie within ratio_slices (in `Sample3` the upper part of the bore
+///   hole holds something other than air, docs/log.md section 19.4), at the
+///   mean distance of its voxels from the rod axis; the outside air is
+///   measured per slab in a band outside_band_inner to outside_band_outer
+///   voxels beyond the rod surface, leaving out voxels within fov_margin of
+///   the edge of the field of view (the inscribed circle of the slice),
+///   where the reconstruction is disturbed;
+/// - with measured_air false, air follows from epoxy and glass instead (step
+///   4.3): air = epoxy - (glass - epoxy) / (k - 1), where k = (glass - air) /
+///   (epoxy - air) is the contrast ratio of the two materials, measured in
+///   each slab from the bore-hole air and the ring nearest to it, the median
+///   over the slabs within ratio_slices. In `Sample3` this puts air in the
+///   outer rod about 800 counts above the air outside it: the brightening of
+///   the materials towards the surface does not apply to air. k is reported
+///   in either case.
 ///
 /// The air in the bore hole (voxels near its axis) is measured per slab as
 /// well: its histogram peak on the filtered scan and its noise on the raw
@@ -68,6 +79,10 @@ struct CalibrationSettings {
     std::int64_t min_voxels = 100000; ///< cells with fewer voxels are left out
     int ratio_first_slice = 0;      ///< k from the slabs that lie within these slices
     int ratio_last_slice = 1 << 30; ///< (default: all slabs)
+    bool measured_air = true;       ///< air from the bore hole and the air outside the rod; false: from k
+    double outside_band_inner = 30.0;  ///< outside air: from this many voxels beyond the rod surface
+    double outside_band_outer = 100.0; ///< to this many
+    double fov_margin = 40.0;       ///< leaving out voxels this close to the edge of the field of view
 };
 
 /// The two peaks of a histogram of rod material.
@@ -92,7 +107,7 @@ struct LevelCell {
     std::int64_t noise_pairs = 0; ///< number of differences behind it
     double epoxy_all = 0.0;     ///< epoxy peak of all voxels of the cell (NaN if none), for comparison
     std::int64_t pool_voxels = 0; ///< voxels of the resin pools, behind the epoxy level
-    double air = 0.0;           ///< air level that follows from epoxy, glass and the ratio k
+    double air = 0.0;           ///< air level (measured air, or from epoxy, glass and k)
 };
 
 /// The air in the bore hole, per slab.
@@ -102,12 +117,25 @@ struct BoreAir {
     std::int64_t voxels = 0;    ///< voxels near the bore axis
     double peak = 0.0;          ///< histogram peak of the filtered scan, stored units
     double noise = 0.0;         ///< sigma of the raw scan (z differences), stored units
+    double radius = 0.0;        ///< mean distance of its voxels from the rod axis
+};
+
+/// The air around the rod, per slab.
+struct OutsideAir {
+    int first_slice = 0;        ///< first slice of the slab
+    int last_slice = 0;         ///< last slice of the slab
+    std::int64_t voxels = 0;    ///< voxels of the band around the rod
+    double peak = 0.0;          ///< histogram peak of the filtered scan, stored units
+    double radius = 0.0;        ///< mean distance of its voxels from the rod axis
 };
 
 /// Result of calibrate().
 struct Calibration {
     std::vector<LevelCell> cells;  ///< slab by slab, rings from the inside out
     std::vector<BoreAir> bore;     ///< one per slab
+    std::vector<OutsideAir> outside; ///< one per slab (measured_air)
+    double inner_air = 0.0;        ///< bore-hole air used for the air level: median over the slabs within ratio_slices
+    double inner_radius = 0.0;     ///< its distance from the rod axis
     std::vector<double> slab_ratio; ///< k measured in each slab (NaN where it could not be)
     double ratio = 0.0;            ///< k used for the air level: the median of slab_ratio over the slabs within ratio_slices
 };
@@ -152,7 +180,8 @@ Calibration calibrate(const ScanInfo& filtered, const ScanInfo& raw, const Analy
                       const CalibrationSettings& settings);
 
 /// The calibration as CSV: one line per cell (slab by slab, ring by ring,
-/// sector by sector), then one per slab of bore-hole air.
+/// sector by sector), then one per slab of bore-hole air, then one per slab
+/// of air outside the rod (if measured).
 std::string calibrationCsv(const Calibration& calibration);
 
 }  // namespace denoiser

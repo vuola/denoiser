@@ -8,6 +8,7 @@
 #include "pocket_search.hpp"
 #include "scan_writer.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -127,6 +128,25 @@ TEST_CASE("findPockets: air pockets found, small and grey dark spots not, volume
     CHECK(denoiser::equivalentDiameter(1000) == doctest::Approx(12.407).epsilon(1e-4));
     const std::string list = denoiser::pocketsCsv(search, 2.5);
     CHECK(list.find("\n2,44.0,30.0,14.0,14.0,40,48,26,34,10,18,9,9,9,637,9953,") != std::string::npos);
+
+    // The voxels of the pockets of at least 640 voxels (the largest only),
+    // for the darkness and roundness of step 4.6.
+    denoiser::PocketSettings keep = settings;
+    keep.keep_voxels_min = 640;
+    const denoiser::PocketSearch kept = denoiser::findPockets(scan, region, cells, keep);
+    REQUIRE(kept.pockets.size() == 3);
+    const denoiser::Pocket& largest = kept.pockets[0];
+    CHECK(static_cast<std::int64_t>(largest.voxel_list.size()) == largest.voxels);
+    CHECK(kept.pockets[1].voxel_list.empty());
+    for (const auto& p : largest.voxel_list) {
+        for (int k = 0; k < 3; ++k) {
+            CHECK(p[k] >= largest.low[k]);
+            CHECK(p[k] <= largest.high[k]);
+        }
+    }
+    const std::string voxels = denoiser::pocketVoxelsCsv(kept);
+    CHECK(voxels.rfind("id,x,y,z\n1,", 0) == 0);
+    CHECK(std::count(voxels.begin(), voxels.end(), '\n') == largest.voxels + 1);
 
     // The region must fit the scan; settings must be positive.
     AnalysisRegion beyond = region;

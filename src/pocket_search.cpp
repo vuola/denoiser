@@ -176,6 +176,7 @@ PocketSearch findPockets(const ScanInfo& raw, const AnalysisRegion& region, cons
     int prev_z = -1;
     std::vector<int> parent;
     std::vector<Stats> stats;
+    std::vector<std::array<int, 4>> kept;  // x, y, z, provisional label (keep_voxels_min > 0)
 
     PocketSearch result;
     for (int t = first - kSeedRadius; t <= last + 2 * kSeedRadius; ++t) {
@@ -317,6 +318,9 @@ PocketSearch findPockets(const ScanInfo& raw, const AnalysisRegion& region, cons
                     stats.emplace_back();
                 }
                 label_cur[i] = label;
+                if (settings.keep_voxels_min > 0) {
+                    kept.push_back({x, y, zp, label});
+                }
                 Stats& s = stats[label];
                 const Levels l =
                     levels.atPlace(slice_levels, std::hypot(x - rx, y - ry), angleAround(x - rx, y - ry));
@@ -347,6 +351,7 @@ PocketSearch findPockets(const ScanInfo& raw, const AnalysisRegion& region, cons
     // Join the provisional labels into pockets.
     std::vector<Stats> merged(stats.size());
     std::vector<bool> is_root(stats.size(), false);
+    std::vector<int> roots;  // the root label of each pocket, in the order of result.pockets before sorting
     for (std::size_t k = 0; k < stats.size(); ++k) {
         const int root = findRoot(parent, static_cast<int>(k));
         merged[root].add(stats[k]);
@@ -374,13 +379,34 @@ PocketSearch findPockets(const ScanInfo& raw, const AnalysisRegion& region, cons
         p.significance = s.significance;
         p.near_border = s.near_border;
         result.pockets.push_back(p);
+        roots.push_back(static_cast<int>(k));
     }
-    std::sort(result.pockets.begin(), result.pockets.end(), [](const Pocket& a, const Pocket& b) {
-        if (a.voxels != b.voxels) {
-            return a.voxels > b.voxels;
+    std::vector<std::size_t> order(result.pockets.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+        const Pocket& pa = result.pockets[a];
+        const Pocket& pb = result.pockets[b];
+        if (pa.voxels != pb.voxels) {
+            return pa.voxels > pb.voxels;
         }
-        return a.centre[2] < b.centre[2];
+        return pa.centre[2] < pb.centre[2];
     });
+    std::vector<Pocket> sorted;
+    std::vector<int> pocket_of(stats.size(), -1);  // root label -> index in the sorted list, if its voxels are kept
+    for (std::size_t r = 0; r < order.size(); ++r) {
+        sorted.push_back(result.pockets[order[r]]);
+        if (settings.keep_voxels_min > 0 && sorted.back().voxels >= settings.keep_voxels_min) {
+            pocket_of[roots[order[r]]] = static_cast<int>(r);
+            sorted.back().voxel_list.reserve(static_cast<std::size_t>(sorted.back().voxels));
+        }
+    }
+    result.pockets = std::move(sorted);
+    for (const std::array<int, 4>& v : kept) {
+        const int r = pocket_of[findRoot(parent, v[3])];
+        if (r >= 0) {
+            result.pockets[r].voxel_list.push_back({v[0], v[1], v[2]});
+        }
+    }
     return result;
 }
 
@@ -408,6 +434,17 @@ std::string pocketsCsv(const PocketSearch& search, double voxel_um) {
         out << "," << p.seed_voxels << "," << std::setprecision(0) << p.mean << "," << p.epoxy << "," << p.air
             << "," << std::setprecision(3) << p.air_fraction << "," << std::setprecision(2) << p.significance
             << "," << (p.near_border ? 1 : 0) << "\n";
+    }
+    return out.str();
+}
+
+std::string pocketVoxelsCsv(const PocketSearch& search) {
+    std::ostringstream out;
+    out << "id,x,y,z\n";
+    for (std::size_t k = 0; k < search.pockets.size(); ++k) {
+        for (const std::array<int, 3>& v : search.pockets[k].voxel_list) {
+            out << k + 1 << "," << v[0] << "," << v[1] << "," << v[2] << "\n";
+        }
     }
     return out.str();
 }

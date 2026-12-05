@@ -119,6 +119,7 @@ TEST_CASE("calibrate: levels per ring, noise, bore-hole air and the air that fol
     s.min_pool_voxels = 20;
     s.ratio_first_slice = 2;
     s.ratio_last_slice = 9;
+    s.measured_air = false;  // air from k first; the measured air below
 
     std::vector<float> filtered(static_cast<std::size_t>(size.width) * size.height * size.depth);
     std::vector<float> raw(filtered.size());
@@ -128,7 +129,7 @@ TEST_CASE("calibrate: levels per ring, noise, bore-hole air and the air that fol
             for (int x = 0; x < size.width; ++x) {
                 const double d = std::hypot(x - 50.0, y - 50.0);
                 const double offset = 300.0 * std::floor(d / 14.0);
-                double level = 14400.0;  // air in the bore hole and outside
+                double level = d >= 46.0 ? 14200.0 : 14400.0;  // air outside, air in the bore hole
                 if (d < 9.0 && z >= 10) {
                     level = 14700.0;  // not air
                 }
@@ -195,6 +196,38 @@ TEST_CASE("calibrate: levels per ring, noise, bore-hole air and the air that fol
     all.ratio_last_slice = 1 << 30;
     const denoiser::Calibration both = denoiser::calibrate(f, r, region, all);
     CHECK(both.ratio == doctest::Approx((4900.0 / 1200.0 + 4600.0 / 900.0) / 2).epsilon(0.01));
+
+    // Air measured: the bore-hole air (14 400, slab 0) on the inside, the
+    // air around the rod (14 200) in a band 1-3.5 voxels beyond its surface
+    // on the outside, linear in radius in between.
+    CalibrationSettings measured = s;
+    measured.measured_air = true;
+    measured.outside_band_inner = 1.0;
+    measured.outside_band_outer = 3.5;
+    measured.fov_margin = 0.0;
+    const denoiser::Calibration m = denoiser::calibrate(f, r, region, measured);
+    CHECK(m.ratio == doctest::Approx(c.ratio));  // still reported
+    CHECK(m.inner_air == doctest::Approx(14400.0).epsilon(0.001));
+    CHECK(m.inner_radius == doctest::Approx(5.3).epsilon(0.05));
+    REQUIRE(m.outside.size() == 2);
+    for (const denoiser::OutsideAir& o : m.outside) {
+        CHECK(o.peak == doctest::Approx(14200.0).epsilon(0.001));
+        CHECK(o.radius > 47.0);
+        CHECK(o.radius < 49.5);
+        CHECK(o.voxels > 100);
+    }
+    for (const denoiser::LevelCell& cell : m.cells) {
+        const double rc = 0.5 * (cell.r_inner + cell.r_outer);
+        const double ro = m.outside[cell.first_slice == 2 ? 0 : 1].radius;
+        CHECK(cell.air == doctest::Approx(14400.0 + (m.outside[0].peak - m.inner_air) * (rc - m.inner_radius) /
+                                                         (ro - m.inner_radius))
+                              .epsilon(0.001));
+    }
+    CHECK(denoiser::calibrationCsv(m).find("\noutside_air,2,9,") != std::string::npos);
+    // With the default band no voxel of this small scan lies outside the rod.
+    CalibrationSettings no_band = s;
+    no_band.measured_air = true;
+    CHECK_THROWS_AS(denoiser::calibrate(f, r, region, no_band), std::invalid_argument);
 
     // Sectors: the rod material on the side y >= 50 (angles 0-180) made 400
     // brighter; two sectors find both sides, each with its own levels.

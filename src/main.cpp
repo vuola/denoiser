@@ -129,6 +129,8 @@ void print_usage(std::ostream& out) {
            "  --slabs N          number of slabs (default 14)\n"
            "  --ring W           ring width in voxels (default 100)\n"
            "  --sectors N        sectors of equal angle around the rod axis (default 1)\n"
+           "  --air measured|ratio   air level from the air in the bore hole and around\n"
+           "                     the rod (default), or from epoxy, glass and k\n"
            "  --ratio-slices Z0 Z1   measure the contrast ratio k only in the slabs\n"
            "                     within these slices (default: all)\n"
            "\n"
@@ -154,6 +156,8 @@ void print_usage(std::ostream& out) {
            "  --sigmas S         seed test: noise units below epoxy (default 6)\n"
            "  --noise-factor F   noise of a 7x7x7 mean / noise of one voxel (default 0.155)\n"
            "  --volume-limits V1,V2,...   volume limits of the summary, voxels\n"
+           "  --voxels FILE      also write the voxels of the pockets (id,x,y,z)\n"
+           "  --voxels-min N     only of pockets of at least N voxels (default 1)\n"
            "                     (default 500,1000,2000,4000,8000,16000,32000,64000)\n";
 }
 
@@ -869,7 +873,8 @@ int run_calibrate(std::vector<std::string> words) {
     for (const std::string& word : words) {
         command_line += " " + word;
     }
-    std::vector<std::string> raw_words, region_words, out, slabs_words, ring_words, ratio_words, sector_words;
+    std::vector<std::string> raw_words, region_words, out, slabs_words, ring_words, ratio_words, sector_words,
+        air_words;
     if (!take_option(words, "--raw", 1, raw_words)) {
         throw std::invalid_argument("--raw <scan> is required");
     }
@@ -889,6 +894,12 @@ int run_calibrate(std::vector<std::string> words) {
     if (take_option(words, "--sectors", 1, sector_words)) {
         settings.sectors = to_voxels(sector_words[0], "the number of sectors", 1);
     }
+    if (take_option(words, "--air", 1, air_words)) {
+        if (air_words[0] != "measured" && air_words[0] != "ratio") {
+            throw std::invalid_argument("--air takes measured or ratio");
+        }
+        settings.measured_air = air_words[0] == "measured";
+    }
     const bool has_ratio = take_option(words, "--ratio-slices", 2, ratio_words);
     if (has_ratio) {
         settings.ratio_first_slice = to_voxels(ratio_words[0], "the first slice for k", 0);
@@ -907,6 +918,17 @@ int run_calibrate(std::vector<std::string> words) {
     if (!table) {
         throw std::runtime_error(out[0] + ": cannot write the table");
     }
+    std::ostringstream air_line;
+    air_line << std::fixed << std::setprecision(1);
+    if (settings.measured_air) {
+        air_line << "air = measured: bore-hole air " << c.inner_air << " at radius " << c.inner_radius
+                 << ", air outside the rod " << settings.outside_band_inner << "-" << settings.outside_band_outer
+                 << " voxels beyond its surface (field-of-view margin " << settings.fov_margin
+                 << "), linear in radius\n";
+    } else {
+        air_line << "air = epoxy - (glass - epoxy) / (k - 1)\n";
+    }
+    const std::string air_text = air_line.str();
     const std::string record_path = out[0] + ".record.txt";
     std::ofstream record(record_path, std::ios::binary);
     record << "denoiser " << denoiser::version() << " calibrate\n"
@@ -923,6 +945,7 @@ int run_calibrate(std::vector<std::string> words) {
            << "ratio k measured in slices = "
            << (has_ratio ? ratio_words[0] + " " + ratio_words[1] : std::string("all")) << "\n"
            << std::setprecision(5) << "ratio k = " << c.ratio << "\n"
+           << air_text
            << std::fixed << std::setprecision(1) << "seconds = " << seconds << "\n";
     if (!record) {
         throw std::runtime_error(record_path + ": cannot write the record");
@@ -1032,7 +1055,8 @@ int run_pockets(std::vector<std::string> words) {
     for (const std::string& word : words) {
         command_line += " " + word;
     }
-    std::vector<std::string> levels_words, region_words, out, sigma_words, factor_words, limit_words;
+    std::vector<std::string> levels_words, region_words, out, sigma_words, factor_words, limit_words, voxel_words,
+        voxel_min_words;
     if (!take_option(words, "--levels", 1, levels_words)) {
         throw std::invalid_argument("--levels FILE is required");
     }
@@ -1058,6 +1082,15 @@ int run_pockets(std::vector<std::string> words) {
         }
         std::sort(settings.volume_limits.begin(), settings.volume_limits.end());
     }
+    const bool keep_voxels = take_option(words, "--voxels", 1, voxel_words);
+    if (take_option(words, "--voxels-min", 1, voxel_min_words)) {
+        if (!keep_voxels) {
+            throw std::invalid_argument("--voxels-min needs --voxels FILE");
+        }
+        settings.keep_voxels_min = to_voxels(voxel_min_words[0], "the least pocket size of --voxels", 1);
+    } else if (keep_voxels) {
+        settings.keep_voxels_min = 1;
+    }
     const denoiser::ScanInfo raw = take_scan(words);
     const denoiser::AnalysisRegion region = denoiser::readAnalysisRegion(region_words[0]);
     const std::vector<denoiser::LevelCell> cells = denoiser::readLevelCells(levels_words[0]);
@@ -1077,8 +1110,12 @@ int run_pockets(std::vector<std::string> words) {
 
     const std::string summary = denoiser::pocketSummaryCsv(search, settings, voxel_um);
     const std::string summary_path = out[0] + ".summary.csv";
-    for (const auto& file : {std::make_pair(out[0], denoiser::pocketsCsv(search, voxel_um)),
-                             std::make_pair(summary_path, summary)}) {
+    std::vector<std::pair<std::string, std::string>> files = {{out[0], denoiser::pocketsCsv(search, voxel_um)},
+                                                              {summary_path, summary}};
+    if (keep_voxels) {
+        files.emplace_back(voxel_words[0], denoiser::pocketVoxelsCsv(search));
+    }
+    for (const auto& file : files) {
         std::ofstream stream(file.first, std::ios::binary);
         stream << file.second;
         if (!stream) {
@@ -1098,6 +1135,9 @@ int run_pockets(std::vector<std::string> words) {
            << " * noise of one voxel\n"
            << "extent = voxels within the cube of a seed whose 3x3x3 mean lies below (air + epoxy) / 2\n"
            << "pockets = 26-connected, holding at least one seed\n"
+           << (keep_voxels ? "voxels of pockets of at least " + std::to_string(settings.keep_voxels_min) +
+                                 " voxels = " + voxel_words[0] + "\n"
+                           : std::string())
            << "voxel edge (um) = " << voxel_um << "\n"
            << "voxels searched = " << search.region_voxels << "\n"
            << "seed voxels = " << search.seed_voxels << "\n"

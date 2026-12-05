@@ -1,4 +1,4 @@
-denoiser 4.5.0 calibrate
+denoiser 4.6.0 calibrate
 command = denoiser calibrate data/filtered/Sample3_zmean_r8 --raw data/RAW/Sample3 --region run/region/sample3_region.txt --ratio-slices 250 1499 --sectors 8 --out run/calibration/sample3_levels.csv
 filtered = data/filtered/Sample3_zmean_r8/Sample3_zmean_r8.vol
 raw = data/RAW/Sample3/Sample3_.vol
@@ -16,4 +16,5 @@ noise: every 25th slice, z differences 4 apart
 bore-hole air: within 140 voxels of the bore axis
 ratio k measured in slices = 250 1499
 ratio k = 5.9606
-seconds = 253.5
+air = measured: bore-hole air 14320.949539 at radius 100.367256, air outside the rod 30.000000-100.000000 voxels beyond its surface (field-of-view margin 40.000000), linear in radius
+seconds = 337.5

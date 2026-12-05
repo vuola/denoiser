@@ -33,6 +33,7 @@
 #ifndef DENOISER_POCKET_SEARCH_HPP
 #define DENOISER_POCKET_SEARCH_HPP
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -49,6 +50,8 @@ struct PocketSettings {
     double seed_noise_factor = 0.155;  ///< noise of a 7^3 mean / noise of one voxel (bore-hole air, chapter 22)
     /// Volume limits of the summary, in voxels: pockets at or above each limit.
     std::vector<std::int64_t> volume_limits = {500, 1000, 2000, 4000, 8000, 16000, 32000, 64000};
+    /// Keep the voxels of every pocket of at least this many voxels (Pocket::voxel_list); 0: keep none.
+    std::int64_t keep_voxels_min = 0;
 };
 
 /// One pocket.
@@ -65,6 +68,7 @@ struct Pocket {
     double air_fraction = 0.0;     ///< (epoxy - mean) / (epoxy - air): 1 for a mean at the air level
     double significance = 0.0;     ///< largest (epoxy - cube mean) / noise of the mean, over its seeds
     bool near_border = false;      ///< a seed's cube reaches outside the analysis region
+    std::vector<std::array<int, 3>> voxel_list;  ///< its voxels x, y, z, if kept (PocketSettings::keep_voxels_min)
 };
 
 /// Result of findPockets().
@@ -93,6 +97,10 @@ std::string pocketsCsv(const PocketSearch& search, double voxel_um);
 /// Summary at each volume limit: pockets at or above it, their volume, the
 /// share of the region they fill, and how many lie near the region border.
 std::string pocketSummaryCsv(const PocketSearch& search, const PocketSettings& settings, double voxel_um);
+
+/// The kept voxels of the pockets as CSV, one line per voxel: id, x, y, z,
+/// with the ids of pocketsCsv().
+std::string pocketVoxelsCsv(const PocketSearch& search);
 
 /// Equivalent diameter of a volume of n voxels: the diameter of a sphere of
 /// the same volume, in voxels.

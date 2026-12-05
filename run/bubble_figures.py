@@ -12,7 +12,10 @@ Writes into latex/figures/:
                            class: tube, ellipsoid, large (candidate of
                            2 000 voxels or more), small (500-1 999); label:
                            the id of candidates darker than 75 % with 20
-                           checks or more, else empty ({})
+                           checks or more, else empty ({}); anchor: where
+                           the label sits against its dot (LABEL_ANCHOR),
+                           so that the labels of the dark cluster do not
+                           overlap
     bubble_corner.dat      the corner where the pasted tubes lie: from the
                            lowest 5 % of their roundness and darkness up
 
@@ -31,6 +34,11 @@ import os
 TABLE = "run/bubbles/bubble_test.csv"
 BUBBLES = "run/bubbles/pasted_bubbles.csv"
 OUT = "latex/figures"
+# TikZ anchor of a label against its dot, as an angle (0 east: the label
+# sits to the left of its dot; 90 north: below; 45 north east: below left;
+# 225 south west: above right; 315 south east: above left); chosen by eye
+# for the dark candidates, which lie close together
+LABEL_ANCHOR = {"11": 90, "26": 225, "35": 0, "424": 90}
 
 
 def roundness_rows(rows):
@@ -77,9 +85,10 @@ def main():
 
     pts = scatter_rows(rows, shapes)
     with open(os.path.join(OUT, "bubble_scatter.dat"), "w", newline="\n") as f:
-        f.write("roundness darkness class label\n")
+        f.write("roundness darkness class label anchor\n")
         for r, d, cls, label in pts:
-            f.write(f"{r:.3f} {d:.1f} {cls} {label}\n")
+            anchor = LABEL_ANCHOR.get(label, 0)
+            f.write(f"{r:.3f} {d:.1f} {cls} {label} {anchor}\n")
 
     tubes = [p for p in pts if p[2] == "tube"]
     rs = sorted(p[0] for p in tubes)

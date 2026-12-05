@@ -55,6 +55,8 @@
 \usepackage[urlcolor=blue,citecolor=black,linkcolor=black]{hyperref}
 \usepackage[english]{babel}
 \usepackage{times}
+\usepackage{microtype}
+\hfuzz=1pt   % lines over by less than 1 pt are not reported
 \usepackage{amsmath}
 \usepackage{textcomp}
 \usepackage{multicol}
@@ -62,7 +64,7 @@
 \usepackage{subcaption}
 \usepackage{booktabs}
 \usepackage{zref-savepos}
-\usepackage[section]{placeins}   % figures stay within their section
+\usepackage{placeins}   % \FloatBarrier before the back matter
 \usepackage{tikz}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.16}
@@ -125,12 +127,15 @@
 \input{submittal/07_air_pockets}
 \input{submittal/08_discussion}
 \input{submittal/09_conclusions}
+\FloatBarrier
 \input{submittal/declarations}
 
+\FloatBarrier
 \appendix
 \input{submittal/appendix_a_toolkit}
 \input{submittal/appendix_b_candidates}
 
+\FloatBarrier
 \chapterstart{references}
 \bibliographystyle{ieeetr}
 \bibliography{submittal}

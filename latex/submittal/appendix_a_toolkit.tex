@@ -19,7 +19,7 @@ description), works through it piece by piece, and writes next to its
 output a record of every setting, so each result can be traced and
 repeated.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \caption{The analysis of sample 3, step by step.}
 \label{tab:pipeline}
@@ -30,7 +30,7 @@ repeated.
 \midrule
 Scan facts, noise & \code{denoiser info}, \code{denoiser noise} & size, voxel size, noise $\sigma$ \\
 Mean along $z$ & \code{denoiser run --method zmean --radius 8} & filtered scan \\
-Analysis region & \code{run/outlines.py} & rod and bore-hole axes, region file \\
+Analysed volume & \code{run/outlines.py} & rod and bore-hole axes, region file \\
 Grey levels & \code{denoiser calibrate --sectors 8} & levels and noise per cell \\
 Labels & \code{denoiser classify} & label volume, shares per cell \\
 Candidates & \code{denoiser pockets} on the raw scan & candidate list, volume limits \\

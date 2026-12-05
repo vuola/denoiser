@@ -39,6 +39,7 @@ in [README.md](../README.md).**
 | 28 | Step 5.4: chapter 6 of the submittal | Done, committed |
 | 29 | Step 5.5: chapter 7 and appendix B of the submittal | Done, committed |
 | 30 | Step 5.6: discussion, conclusions, abstract, declarations, appendix A | Done, committed |
+| 31 | Step 5.7: read-through of the submittal | Done, committed |
 
 ---
 
@@ -4902,3 +4903,70 @@ the plan of chapter 24 foresaw.
    its budget except the declarations (0.3 against 0.25).
 2. The AI declaration as written, completed by the author.
 3. The NLM settings and its origin in appendix A, as decided in step 5.3.
+
+## 31. Step 5.7 — Read-through of the submittal
+
+Status: **done, committed.**
+
+The whole draft read once more for clarity, terms, numbers and layout. The
+submittal is now 13 pages, of which 11.3 count against the budget of 21.75.
+
+### 31.1 Numbers checked
+
+Every number in the text, tables and figures was traced to its source:
+the run tables and CSV files in `run/`, the scan files of sample 3, or the
+log chapter that recorded it. No number had to change. `make test` gives
+69 of 69 cases and 8 709 checks, as appendix A says.
+
+### 31.2 Changes
+
+| Where | Change |
+|---|---|
+| Ch. 6, 8, appendix A | One term for the volume left after the exclusions: "the analysed volume" (was also "analysis region", "region kept"); "the damaged rim of the bore hole" (was also "the drilled rim") |
+| Nomenclature | σ, the noise of one voxel, added; the text uses it in chapter 5 and appendix A |
+| Fig. 10 (scatter) | The numbers of the dark candidates no longer overlap: each label has its own place against its dot (11 below, 26 above right, 35 left, 424 below), set in `run/bubble_figures.py` (anchor column of `bubble_scatter.dat`); the "epoxy" and "air" labels of the dashed lines sit inside the chart, no longer clipped at its left edge |
+| Preamble | `microtype` and `\hfuzz=1pt`: no overfull lines left |
+| Floats | Figures and tables may go to the top or bottom of a page or onto a page of floats (`[htbp]`, was `[h]`). Float barriers only before the declarations, the appendices and the references, no longer at every section: the section barriers broke the page after a pending figure and left pages 6 and 10 half empty. Figures now stay within one page of where they are cited |
+
+The LaTeX log has only the two warnings of the template's geometry
+settings and two underfull cells in a table.
+
+### 31.3 Page budget
+
+| Chapter | Pages | Budget |
+|---|---|---|
+| 1 Introduction | 0.5 | 1.5 |
+| 2 X-ray CT in brief | 0.7 | 1.5 |
+| 3 Rods and scans | 1.0 | 2.0 |
+| 4 First campaign (2024) | 1.5 | 3.0 |
+| 5 Noise and denoising | 1.0 | 2.5 |
+| 6 Grey levels and materials | 1.7 | 2.5 |
+| 7 The search for air pockets | 1.7 | 3.5 |
+| 8 Discussion | 1.1 | 1.5 |
+| 9 Conclusions | 0.5 | 0.5 |
+| Declarations | 0.3 | 0.25 |
+| A The toolkit | 0.9 | 2.0 |
+| B Candidate list | 0.5 | 1.0 |
+| **Total** | **11.3** | **21.75** |
+
+The pages per chapter count where the chapter starts and ends, so a figure
+that floats into the next chapter moves its space there (figure 11 of
+chapter 7 now sits at the top of page 10, in chapter 8).
+
+### 31.4 For the author to complete
+
+Still open from step 5.6, shown as grey notes in the PDF:
+
+1. The names to thank in the acknowledgements.
+2. Whether AI tools were used for the 2024 report.
+
+When both are filled in, `\plannotesfalse` in `latex/submittal.tex` hides
+the plan notes for the final PDF.
+
+### 31.5 Decisions, approved in review
+
+1. The draft as read through, at 13 pages (11.3 against 21.75).
+2. "The analysed volume" as the one term for the region of the analysis.
+3. Floats placed freely (`[htbp]`), with barriers only before the back
+   matter.
+4. Plan notes stay on until the author has completed the two notes above.

@@ -6,13 +6,13 @@ To call a dark region air, one has to know what grey level air, epoxy and
 glass have at that place in the scan. This section measures these levels
 across sample~3 and labels every voxel as glass, epoxy or air.
 
-\paragraph{Analysis region.}
+\paragraph{The analysed volume.}
 Three parts of the scan are left out: the bore hole with the rim damaged by
 drilling (everything within 0.65\,mm of the bore-hole axis), the outer
 0.25\,mm of the rod, where the surface blurs into the air, and the slices
 near both ends of the scan, which are degraded. The axes of the rod and of
 the bore hole are fitted as straight lines to their outlines along the
-scan. The region kept holds $4.47\times10^9$ voxels, 70\,mm$^3$ of
+scan. The analysed volume holds $4.47\times10^9$ voxels, 70\,mm$^3$ of
 material over a length of 4.4\,mm.
 
 \paragraph{The levels change across the rod.}
@@ -40,7 +40,7 @@ of glass and epoxy would put air in the outer rod 850 counts too high, as
 the measured outside air shows. Epoxy then lies 870 (at the bore hole) to
 1\,700 counts (near the surface) above air.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
@@ -58,7 +58,7 @@ the measured outside air shows. Epoxy then lies 870 (at the bore hole) to
 \end{axis}
 \end{tikzpicture}
 \caption{Grey levels of sample 3 by ring around the rod axis (mean of the
-cells of each ring). The analysis region starts outside the bore hole and
+cells of each ring). The analysed volume starts outside the bore hole and
 its rim and ends 0.25\,mm inside the surface, 2.35\,mm from the axis. The
 noise of one voxel is 820--910 counts.}
 \label{fig:levels}
@@ -68,12 +68,12 @@ noise of one voxel is 820--910 counts.}
 Each voxel of the filtered scan is labelled with the levels of its place,
 interpolated between the cell centres: glass at or above the midpoint
 between epoxy and glass, air below the midpoint between air and epoxy,
-epoxy in between (Figure~\ref{fig:labels}). The analysis region is
+epoxy in between (Figure~\ref{fig:labels}). The analysed volume is
 72.6\,\% glass, 26.2\,\% epoxy and 1.3\,\% air. The glass share is
 67.8\,\% next to the bore hole and 70.6--73.4\,\% elsewhere, and the same
 along the scan; the datasheet asks for over 60\,\%.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.7\linewidth]{figures/labels_slice.png}
 \caption{Part of a slice of sample 3 ($400\times400$ voxels, 1\,mm), filtered

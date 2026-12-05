@@ -31,7 +31,7 @@ voxels (39\um) or more, and none of 16\,000 (78\um) or more. The
 candidates are more frequent towards the surface of the rod, where a seed
 lies closer to epoxy than to air.
 
-\begin{table}[h]
+\begin{table}[htbp]
 \centering
 \caption{Candidates at volume limits. The share is that of the analysed
 volume taken up by the candidates.}
@@ -82,7 +82,7 @@ long as wide (15--40\um\ wide), and straight tubes along the fibres,
 10--30\um\ wide and 0.16\,mm long, eight of each. The copy was searched
 and tested exactly like the scan.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
@@ -118,7 +118,7 @@ lie at the border of the analysed volume, at the damaged rim of the bore
 hole and in the band below the surface, where the scan is disturbed; they
 remain unresolved. Appendix~\ref{app:candidates} lists the candidates.
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}
 \begin{axis}[
@@ -132,19 +132,21 @@ remain unresolved. Appendix~\ref{app:candidates} lists the candidates.
 \pgfplotstablegetelem{0}{darkness}\of\corner \let\cornerD\pgfplotsretval
 \fill[blue!8] (axis cs:\cornerR,\cornerD) rectangle (axis cs:1.0,160);
 \node[anchor=north east, font=\footnotesize, blue!60!black] at (axis cs:0.995,157) {bubble corner};
-\draw[gray, dashed] (axis cs:0.4,0) -- (axis cs:1.0,0) node[pos=0.03, above, font=\footnotesize] {epoxy};
-\draw[gray, dashed] (axis cs:0.4,100) -- (axis cs:1.0,100) node[pos=0.03, above, font=\footnotesize] {air};
+\draw[gray, dashed] (axis cs:0.4,0) -- (axis cs:1.0,0) node[pos=0, anchor=south west, font=\footnotesize] {epoxy};
+\draw[gray, dashed] (axis cs:0.4,100) -- (axis cs:1.0,100) node[pos=0, anchor=south west, font=\footnotesize] {air};
 \addplot[only marks, mark=square*, mark size=1.8pt, color=blue!80!black]
   table[x=roundness, y=darkness, discard if not={class}{tube}] {figures/bubble_scatter.dat};
 \addplot[only marks, mark=square*, mark size=1.6pt, color=blue!35]
   table[x=roundness, y=darkness, discard if not={class}{ellipsoid}] {figures/bubble_scatter.dat};
 \addplot[only marks, mark=*, mark size=1.9pt, color=red!75!black,
   nodes near coords, point meta=explicit symbolic,
-  every node near coord/.style={font=\scriptsize, color=black, anchor=east}]
+  visualization depends on={\thisrow{anchor} \as \labelanchor},
+  every node near coord/.style={font=\scriptsize, color=black, anchor=\labelanchor, inner sep=1.5pt}]
   table[x=roundness, y=darkness, meta=label, discard if not={class}{large}] {figures/bubble_scatter.dat};
 \addplot[only marks, mark=*, mark size=1.2pt, color=red!35,
   nodes near coords, point meta=explicit symbolic,
-  every node near coord/.style={font=\scriptsize, color=black, anchor=east}]
+  visualization depends on={\thisrow{anchor} \as \labelanchor},
+  every node near coord/.style={font=\scriptsize, color=black, anchor=\labelanchor, inner sep=1.5pt}]
   table[x=roundness, y=darkness, meta=label, discard if not={class}{small}] {figures/bubble_scatter.dat};
 \legend{pasted tube, pasted ellipsoid, {candidate, $\geq$\,2\,000 voxels}, {candidate, 500--1\,999}}
 \end{axis}
@@ -157,7 +159,7 @@ their number. Ellipsoids read less, because they taper towards their ends.}
 \label{fig:scatter}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
 \centering
 \newcommand{\voidrow}[2]{\begin{minipage}{0.62\textwidth}\includegraphics[width=\linewidth]{figures/#1}\end{minipage}\hspace{3mm}\begin{minipage}{0.25\textwidth}\small #2\end{minipage}\\[1.5mm]}
 \voidrow{void_candidate_11.png}{Candidate 11}

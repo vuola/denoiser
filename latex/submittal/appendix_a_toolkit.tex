@@ -2,4 +2,66 @@
 \label{app:toolkit}
 \chapterstart{appendixA}
 
-\plan{2 pages. Commands, run records, tests, how to repeat the analysis; a pointer to the repository and its log for the full record.}
+\paragraph{Program and repository.}
+\code{denoiser} is a command-line program in C++17 with OpenMP, built with
+GNU make on Windows and Linux; the analysis scripts are in Python and use
+only its standard library. The source, the tests, the run scripts, every
+result table and this report are in the public repository
+\url{https://github.com/vuola/denoiser} (licence GPL-3). Its file
+\code{README.md} holds the decisions in force, and \code{docs/log.md} the
+full record of every step: measurements, reasons, and methods tried and
+dropped. The scans themselves are not in the repository.
+
+\paragraph{The analysis of sample 3.}
+Table~\ref{tab:pipeline} lists the steps in order. Each command reads the
+scan in the scanner's format (\code{.vol} with its \code{.vgi}
+description), works through it piece by piece, and writes next to its
+output a record of every setting, so each result can be traced and
+repeated.
+
+\begin{table}[h]
+\centering
+\caption{The analysis of sample 3, step by step.}
+\label{tab:pipeline}
+\small
+\begin{tabular}{p{0.24\textwidth}p{0.36\textwidth}p{0.32\textwidth}}
+\toprule
+\textbf{Step} & \textbf{Command or script} & \textbf{Output} \\
+\midrule
+Scan facts, noise & \code{denoiser info}, \code{denoiser noise} & size, voxel size, noise $\sigma$ \\
+Mean along $z$ & \code{denoiser run --method zmean --radius 8} & filtered scan \\
+Analysis region & \code{run/outlines.py} & rod and bore-hole axes, region file \\
+Grey levels & \code{denoiser calibrate --sectors 8} & levels and noise per cell \\
+Labels & \code{denoiser classify} & label volume, shares per cell \\
+Candidates & \code{denoiser pockets} on the raw scan & candidate list, volume limits \\
+Pasted bubbles & \code{run/paste\_bubbles.py}, then \code{pockets} on the copy & copy of the scan, bubble list \\
+Bubble test & \code{run/bubble\_test.py} & roundness, darkness, detection \\
+Figures & \code{run/figures.py}, \code{run/level\_profile.py}, \code{run/bubble\_figures.py} & slice images, chart data \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Tests.}
+\code{make test} runs 69 test cases with 8\,709 checks: reading and writing
+scans, the noise estimate, both filters, the region, the calibration, the
+classification and the pocket search, each on small volumes with known
+answers. The fast NLM filter is checked against a direct implementation of
+its definition, which it reproduces exactly in double precision. On Linux
+the tests also run with the address and undefined-behaviour checkers of
+the compiler, and they pass on both machines used.
+
+\paragraph{NLM.}
+The NLM filter derives from an earlier lab program by Samuel Väisänen and
+from the ImageJ plugin of Behnel and Wagner. Rewriting it made it
+repeatable (the earlier program added its parallel partial sums in an
+order that depended on thread timing, so two runs differed slightly) and
+accurate (its 32-bit running sums lost precision), and kept it fast
+through running sums for the patch distances.
+The settings used on sample 3: patches along $z$ only, of radius 8; a
+search window of $3\times3\times30$ voxels; filter strength $h = 0.4\,\sigma$.
+
+\paragraph{Repeating the analysis.}
+With a scan in the scanner's format, the commands of
+Table~\ref{tab:pipeline} with the settings in their run records repeat
+the analysis. \code{denoiser --help} lists every option, and the repository's
+\code{README.md} gives the build and every command.

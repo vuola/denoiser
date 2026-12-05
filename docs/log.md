@@ -38,6 +38,7 @@ in [README.md](../README.md).**
 | 27 | Step 5.3: chapter 5 of the submittal | Done, committed |
 | 28 | Step 5.4: chapter 6 of the submittal | Done, committed |
 | 29 | Step 5.5: chapter 7 and appendix B of the submittal | Done, committed |
+| 30 | Step 5.6: discussion, conclusions, abstract, declarations, appendix A | Done, committed |
 
 ---
 
@@ -4863,3 +4864,41 @@ mentions it).
 3. `run/bubble_figures.py` writes pgfplots data; the SVGs remain as the
    record of step 4.6.
 4. The full range of the pasted tubes' darkness (57–110 %) is reported.
+
+## 30. Step 5.6 — Discussion, conclusions, abstract, declarations, appendix A
+
+Status: **done, committed.**
+
+The last parts of the submittal. With them the draft is complete: 14
+pages, of which about 12 count against the budget of 21.75.
+
+### 30.1 Content
+
+| Part | Content | Pages (budget) |
+|---|---|---|
+| Abstract | The risk, the 2024 scans and why they could not decide, the new scan and the method in one sentence, the answer, the glass share (six sentences) | — |
+| 8 Discussion | What the answer covers (one scan, 70 mm³, firm above 30 µm, weaker below, the turned-away surface, the border regions); the size of the two voids (about 0.01 nl each, under one part in a million); the 2024 dots seen as resin pools of the same kind, not checkable one by one; the three things that made the difference; recommendations (more material incl. the original surface and the other rod, a finer scan of a thinner core, an independent test such as dye penetration) | 0.5 (1.5) |
+| 9 Conclusions | 352 words of running text, no subheadings, citations or lists, as the template asks: question, 2024, method, answer, limits, what is general in the approach, what would extend it | 0.5 (0.5) |
+| Declarations | Acknowledgements: the lab, the manufacturer (not named), the origin of the NLM program. Use of AI: the program, tests, scripts and the draft of this report written with Claude (Anthropic) through Claude Code; the author set the question and the scans, decided each step in review, checked results on images and is responsible; every number from recorded runs | 0.3 (0.25) |
+| A The toolkit | Program and repository (C++17, OpenMP, make; Python standard library; the public repository, README and log; GPL-3; scans not included); table of the analysis steps with command and output; tests (69 cases, 8 709 checks; NLM against its definition, exact in double precision; sanitizers); NLM origin, what the rewrite fixed, its settings; how to repeat the analysis | 0.9 (2.0) |
+
+Nomenclature, the 2024 material and chapters 5–7 are unchanged.
+
+### 30.2 For the author to complete
+
+Two grey plan notes stay in the PDF until the author fills them in:
+
+1. The names to thank in the acknowledgements.
+2. Whether AI tools were used for the 2024 report; the declaration says
+   nothing about it yet.
+
+The wording of the AI declaration is the author's to confirm. The
+repository address (`github.com/vuola/denoiser`) appears in appendix A, as
+the plan of chapter 24 foresaw.
+
+### 30.3 Decisions, approved in review
+
+1. The complete draft at about 12 pages against 21.75; no chapter is over
+   its budget except the declarations (0.3 against 0.25).
+2. The AI declaration as written, completed by the author.
+3. The NLM settings and its origin in appendix A, as decided in step 5.3.

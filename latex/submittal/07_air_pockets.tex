@@ -2,4 +2,180 @@
 \label{sec:pockets}
 \chapterstart{pockets}
 
-\plan{3.5 pages. Seeds and candidates; one table of counts at the volume limits; the bubble test (roundness, 20-slice darkness check) against bubbles pasted into the scan; detection limit; candidates 11 and 26.}
+A bubble is a compact region that is dark throughout. Single voxels are
+too noisy to show it (Section~\ref{sec:denoising}), and the mean along $z$
+would dilute a short one, so the search works on the unfiltered scan and
+averages over small cubes instead. It has two stages: finding dark regions,
+and then testing whether each one looks like a bubble.
+
+\subsection{Finding dark regions}
+
+\paragraph{Seeds and extent.}
+A \emph{seed} is a place where the mean of a cube of $7\times7\times7$
+voxels (17.5\um) lies at least six times the noise of such a mean below
+the local epoxy level. The mean of 343 voxels has only 0.155 of the noise
+of one voxel (not $1/\sqrt{343}$, because neighbours share noise), so a
+seed is a cube that is about as dark as air near the bore hole and about
+halfway to air near the surface, far beyond what noise produces in epoxy. Around each seed, the voxels of its cube whose small neighbourhood
+($3\times3\times3$) is darker than the midpoint between epoxy and air are
+taken in, and the connected dark regions holding a seed are the
+\emph{candidates}.
+
+\paragraph{Candidates.}
+The analysed volume holds 3\,977 candidates, most of them small
+(Table~\ref{tab:limits}). A dark region can be a bubble, but also a pool of
+resin that is less dense than usual; the larger it is, the more likely it
+is air. The results are therefore given at several volume limits, with the
+diameter of a ball of the same volume. There are 18 candidates of 2\,000
+voxels (39\um) or more, and none of 16\,000 (78\um) or more. The
+candidates are more frequent towards the surface of the rod, where a seed
+lies closer to epoxy than to air.
+
+\begin{table}[h]
+\centering
+\caption{Candidates at volume limits. The share is that of the analysed
+volume taken up by the candidates.}
+\label{tab:limits}
+\small
+\begin{tabular}{rrrr}
+\toprule
+\textbf{Volume limit (voxels)} & \textbf{Ball diameter (\textmu m)} & \textbf{Candidates} & \textbf{Share (ppm)} \\
+\midrule
+all & -- & 3\,977 & 337 \\
+500 & 25 & 733 & 139 \\
+1\,000 & 31 & 153 & 51 \\
+2\,000 & 39 & 18 & 11.9 \\
+4\,000 & 49 & 2 & 2.9 \\
+8\,000 & 62 & 1 & 2.0 \\
+16\,000 & 78 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The bubble test}
+
+Two questions decide whether a candidate is a bubble, and both can be
+checked on a picture.
+
+\paragraph{Is it round?}
+In each slice, the area of the candidate is divided by the area of a rubber
+band stretched around it (its convex outline). A bubble gives a value near
+1; a gap between fibres, with its points reaching between them, much less.
+The roundness of a candidate is the mean over its slices, weighted by area.
+
+\paragraph{Is it as dark as air?}
+Darkness is measured on a scale from 0\,\% at the local epoxy level to
+100\,\% at the local air level. It cannot be read from the candidate's own
+voxels: the search kept exactly those voxels where the noise happened to
+be dark, so they read as air whatever the region is. Instead, the
+\emph{20-slice check} finds the darkest spot of the candidate in a slice
+of the filtered scan and reads the same spot 20 slices up and down, where
+the noise is new. A real cavity along the fibres is still there; a dip of
+the noise is not. The check needs a candidate at least 21 slices long.
+
+\paragraph{Bubbles pasted into the scan.}
+To see what a real bubble looks like to the search and to both measures,
+136 artificial bubbles were cut out of the bore-hole air, set to the local
+air level, and pasted at random places into a copy of the scan, with its
+real noise and fibres: balls 10--80\um\ across, ellipsoids three times as
+long as wide (15--40\um\ wide), and straight tubes along the fibres,
+10--30\um\ wide and 0.16\,mm long, eight of each. The copy was searched
+and tested exactly like the scan.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.62\textwidth, height=3.3cm,
+  xmin=0.45, xmax=1.0, ymin=-0.6, ymax=1.6,
+  ytick={0,1}, yticklabels={pasted bubbles, candidates},
+  xlabel={roundness}, tick label style={font=\small}, label style={font=\small}]
+\addplot[only marks, mark=*, mark size=1.6pt, color=blue!60, fill opacity=0.8]
+  table[x=roundness, y=row, restrict expr to domain={\thisrow{row}}{-0.6:0.6}] {figures/bubble_roundness.dat};
+\addplot[only marks, mark=*, mark size=1.6pt, color=red!75!black, fill opacity=0.8]
+  table[x=roundness, y=row, restrict expr to domain={\thisrow{row}}{0.4:1.6}] {figures/bubble_roundness.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{Roundness of the 18 candidates of 2\,000 voxels or more (median
+0.73) and of the 85 pasted bubbles found (median 0.90).}
+\label{fig:roundness}
+\end{figure}
+
+\paragraph{Results.}
+The large candidates are less round than the pasted bubbles
+(Figure~\ref{fig:roundness}): 0.53--0.81 against 0.77--0.95. In the
+darkness check (Figure~\ref{fig:scatter}) the pasted tubes read 57--110\,\%
+(median 94\,\%), close to air as they should. The candidates checked at 20
+places or more read a median of only 18\,\%: they are resin of somewhat
+lower density, not air. Five candidates read more than 75\,\%. Two of them,
+candidates 11 and 26, lie well inside the rod: in each, the darkest spot
+stays in the same place over about 60 slices (0.15\,mm), reads at the air
+level and is still as dark 20 slices away (98\,\% and 102\,\%), and their
+roundness (0.81 and 0.85) lies within that of the pasted bubbles
+(Figure~\ref{fig:voids}). They are likely thin voids along the fibres,
+about 10\um\ wide inside a resin channel. The other three (2, 35 and 424)
+lie at the border of the analysed volume, at the damaged rim of the bore
+hole and in the band below the surface, where the scan is disturbed; they
+remain unresolved. Appendix~\ref{app:candidates} lists the candidates.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.6\textwidth, height=6.2cm,
+  xmin=0.4, xmax=1.0, ymin=-40, ymax=160,
+  xlabel={roundness}, ylabel={darkness (\%)},
+  tick label style={font=\small}, label style={font=\small},
+  legend style={at={(1.03,0.5)}, anchor=west, draw=none, font=\small, cells={anchor=west}}]
+\pgfplotstableread{figures/bubble_corner.dat}\corner
+\pgfplotstablegetelem{0}{roundness}\of\corner \let\cornerR\pgfplotsretval
+\pgfplotstablegetelem{0}{darkness}\of\corner \let\cornerD\pgfplotsretval
+\fill[blue!8] (axis cs:\cornerR,\cornerD) rectangle (axis cs:1.0,160);
+\node[anchor=north east, font=\footnotesize, blue!60!black] at (axis cs:0.995,157) {bubble corner};
+\draw[gray, dashed] (axis cs:0.4,0) -- (axis cs:1.0,0) node[pos=0.03, above, font=\footnotesize] {epoxy};
+\draw[gray, dashed] (axis cs:0.4,100) -- (axis cs:1.0,100) node[pos=0.03, above, font=\footnotesize] {air};
+\addplot[only marks, mark=square*, mark size=1.8pt, color=blue!80!black]
+  table[x=roundness, y=darkness, discard if not={class}{tube}] {figures/bubble_scatter.dat};
+\addplot[only marks, mark=square*, mark size=1.6pt, color=blue!35]
+  table[x=roundness, y=darkness, discard if not={class}{ellipsoid}] {figures/bubble_scatter.dat};
+\addplot[only marks, mark=*, mark size=1.9pt, color=red!75!black,
+  nodes near coords, point meta=explicit symbolic,
+  every node near coord/.style={font=\scriptsize, color=black, anchor=east}]
+  table[x=roundness, y=darkness, meta=label, discard if not={class}{large}] {figures/bubble_scatter.dat};
+\addplot[only marks, mark=*, mark size=1.2pt, color=red!35,
+  nodes near coords, point meta=explicit symbolic,
+  every node near coord/.style={font=\scriptsize, color=black, anchor=east}]
+  table[x=roundness, y=darkness, meta=label, discard if not={class}{small}] {figures/bubble_scatter.dat};
+\legend{pasted tube, pasted ellipsoid, {candidate, $\geq$\,2\,000 voxels}, {candidate, 500--1\,999}}
+\end{axis}
+\end{tikzpicture}
+\caption{Darkness by the 20-slice check against roundness, for the
+candidates of 500 voxels or more that are long enough for the check, and
+for the pasted bubbles. The shaded corner starts at the lowest 5\,\% of the
+pasted tubes. Candidates darker than 75\,\% with 20 checks or more carry
+their number. Ellipsoids read less, because they taper towards their ends.}
+\label{fig:scatter}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\newcommand{\voidrow}[2]{\begin{minipage}{0.62\textwidth}\includegraphics[width=\linewidth]{figures/#1}\end{minipage}\hspace{3mm}\begin{minipage}{0.25\textwidth}\small #2\end{minipage}\\[1.5mm]}
+\voidrow{void_candidate_11.png}{Candidate 11}
+\voidrow{void_candidate_26.png}{Candidate 26}
+\voidrow{pasted_tube.png}{A pasted tube, 20\um\ wide}
+\caption{The two likely voids and, for comparison, a pasted tube. Each row:
+a slice, $100\times100$ voxels (0.25\,mm), raw and filtered, and a section
+along the rod over 100 slices, filtered. The voids are the narrow dark
+lines in the resin channel in the middle of the sections; the tube is
+twice as wide and so blacker.}
+\label{fig:voids}
+\end{figure}
+
+\paragraph{What the search can find.}
+Of the pasted bubbles, the search found balls of 25\um\ 7 times out of 8
+and every ball of 30\um\ or more, but none of 20\um\ or less; ellipsoids
+20\um\ wide 7 of 8; tubes along the fibres 30\um\ wide 8 of 8, 20\um\ 6 of
+8, 15\um\ 1 of 8 and 10\um\ none. So bubbles are found reliably from about
+25--30\um\ across and voids along the fibres from about 20--30\um\ wide.
+Voids as narrow as candidates 11 and 26 are at the edge of what the search
+can see, and others like them may be missed.

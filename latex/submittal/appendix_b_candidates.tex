@@ -2,4 +2,46 @@
 \label{app:candidates}
 \chapterstart{appendixB}
 
-\plan{1 page. The 18 candidates of 2\,000 voxels or more.}
+Table~\ref{tab:candidates} lists the 18 candidates of 2\,000 voxels or
+more, and the three smaller ones that pass the darkness check. Size is the
+extent in $x\times y\times z$ (voxels of 2.5\um); radius is the distance
+from the rod axis; darkness is that of the 20-slice check with the number
+of checks, and is missing for candidates shorter than 21 slices. The full
+list of 3\,977 candidates is in the repository
+(\code{run/pockets/sample3\_pockets.csv}).
+
+\begin{table}[h]
+\centering
+\caption{The largest candidates and the dark smaller ones.}
+\label{tab:candidates}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rrrlrrrrl}
+\toprule
+\textbf{No.} & \textbf{Voxels} & \textbf{Ball (\textmu m)} & \textbf{Size} & \textbf{Radius (mm)} & \textbf{Slice} & \textbf{Roundness} & \textbf{Darkness} & \textbf{Verdict} \\
+\midrule
+1 & 8\,768 & 64 & $25\times36\times159$ & 2.21 & 1126 & 0.74 & 36\,\% (278) & dark resin, star-shaped \\
+2 & 4\,175 & 50 & $21\times19\times66$ & 0.59 & 1273 & 0.71 & 86\,\% (92) & bore-hole rim: unresolved \\
+3 & 3\,284 & 46 & $27\times36\times17$ & 2.07 & 1290 & 0.68 & -- & star-shaped \\
+4 & 3\,067 & 45 & $23\times33\times46$ & 2.08 & 1700 & 0.76 & 5\,\% (52) & dark resin \\
+5 & 2\,723 & 43 & $27\times30\times30$ & 2.25 & 651 & 0.76 & $-8$\,\% (20) & dark resin \\
+6 & 2\,658 & 43 & $25\times31\times32$ & 1.92 & 1908 & 0.68 & 0\,\% (24) & dark resin \\
+7 & 2\,643 & 43 & $22\times30\times29$ & 1.95 & 1380 & 0.61 & 12\,\% (18) & dark resin, star-shaped \\
+8 & 2\,568 & 43 & $21\times34\times52$ & 1.92 & 519 & 0.73 & 22\,\% (64) & dark resin \\
+9 & 2\,527 & 42 & $25\times25\times20$ & 1.89 & 930 & 0.73 & -- & star-shaped \\
+10 & 2\,424 & 42 & $26\times20\times34$ & 0.74 & 504 & 0.67 & 23\,\% (28) & dark resin \\
+\textbf{11} & 2\,383 & 41 & $11\times12\times64$ & 1.53 & 1838 & 0.81 & 98\,\% (88) & \textbf{thin void, likely} \\
+12 & 2\,337 & 41 & $29\times27\times14$ & 1.95 & 1466 & 0.64 & -- & star-shaped \\
+13 & 2\,319 & 41 & $18\times44\times16$ & 2.21 & 1848 & 0.53 & -- & star-shaped \\
+14 & 2\,304 & 41 & $19\times27\times24$ & 1.19 & 1022 & 0.78 & 23\,\% (8) & dark resin \\
+15 & 2\,283 & 41 & $17\times19\times52$ & 2.04 & 1378 & 0.72 & 13\,\% (64) & dark resin \\
+16 & 2\,275 & 41 & $25\times19\times30$ & 1.51 & 659 & 0.79 & 0\,\% (20) & dark resin \\
+17 & 2\,146 & 40 & $24\times24\times18$ & 1.36 & 474 & 0.80 & -- & compact, roundish: unresolved \\
+18 & 2\,122 & 40 & $25\times23\times28$ & 2.20 & 1265 & 0.75 & 17\,\% (16) & dark resin \\
+\midrule
+\textbf{26} & 1\,759 & 37 & $10\times13\times59$ & 1.32 & 449 & 0.85 & 102\,\% (78) & \textbf{thin void, likely} \\
+35 & 1\,622 & 36 & $9\times12\times51$ & 2.33 & 630 & 0.82 & 80\,\% (62) & surface band: unresolved \\
+424 & 654 & 27 & $7\times8\times36$ & 2.34 & 1114 & 0.85 & 91\,\% (32) & surface band: unresolved \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -37,6 +37,7 @@ in [README.md](../README.md).**
 | 26 | Step 5.2: chapters 1–4 of the submittal | Done, committed |
 | 27 | Step 5.3: chapter 5 of the submittal | Done, committed |
 | 28 | Step 5.4: chapter 6 of the submittal | Done, committed |
+| 29 | Step 5.5: chapter 7 and appendix B of the submittal | Done, committed |
 
 ---
 
@@ -4798,3 +4799,67 @@ sector drift tables, and the NLM blocks' glass shares.
    scripts,** so they share the report's fonts. This replaces decision 3 of
    step 5.1 (SVG converted to PDF): the two charts of step 4.6 are redrawn
    this way in step 5.5.
+
+## 29. Step 5.5 — Chapter 7 and appendix B of the submittal
+
+Status: **done, committed.**
+
+Chapter 7, "The search for air pockets", and appendix B, the candidate
+list. This is the core of the answer; the chapter is written so that a
+reader can follow each measure on a picture.
+
+### 29.1 Content
+
+| Part | Content | Source |
+|---|---|---|
+| Opening | A bubble is a compact region dark throughout; why the raw scan and small cubes; two stages | README section 3 |
+| 7.1 Finding dark regions | Seeds (7³ cube mean six of its noise units below epoxy; 0.155 of the voxel noise; about at air near the bore hole, halfway near the surface); extent (3³ neighbourhood below the epoxy–air midpoint, connected regions); 3 977 candidates; volume limits with ball diameters (Table 2); more frequent towards the surface | Chapters 22, 23 |
+| 7.2 The bubble test | Roundness (rubber band); darkness 0–100 % and why the candidate's own voxels cannot be used; the 20-slice check; 136 pasted bubbles (balls, ellipsoids, tubes); results: roundness 0.53–0.81 against 0.77–0.95, tubes 57–110 % (median 94 %), candidates median 18 %; candidates 11 and 26 likely thin voids; 2, 35, 424 at the border unresolved; what the search can find | Chapter 23 |
+| Appendix B | The 18 candidates of 2 000 voxels or more and 26, 35, 424: voxels, ball diameter, size, radius, slice, roundness, darkness (checks), verdict; pointer to the full list | `run/pockets/sample3_pockets.csv`, `run/bubbles/bubble_test.csv` (rows read from the tables, not typed from the log) |
+
+Figures: Fig. 9 roundness strip, Fig. 10 darkness against roundness with
+the bubble corner (both pgfplots), Fig. 11 candidates 11 and 26 and a
+pasted tube (`void_candidate_11.png`, `void_candidate_26.png`,
+`pasted_tube.png`). Table 2 the volume limits, table 3 (appendix B) the
+candidates.
+
+Pages: chapter 7 about 2.7 against 3.5; appendix B about 0.4 against 1.
+Chapters 1–7 take about 10.4 pages against 17.
+
+### 29.2 Changes in the frame
+
+- `placeins` (option `section`): figures stay within their section. Before,
+  the figures of chapter 7 and table 3 floated past the references, and the
+  page budget counted them in the wrong chapter. It leaves some white space
+  at the ends of sections; the layout is tuned in step 5.7.
+- `pgfplotstable` and a filter `discard if not` (rows of one class) in the
+  preamble, for the scatter chart.
+- `run/bubble_figures.py` now writes the chart data for pgfplots
+  (`latex/figures/bubble_roundness.dat`, `bubble_scatter.dat`,
+  `bubble_corner.dat`) instead of SVG. The two SVG files of step 4.6 stay
+  as they are, because log chapter 23 shows them.
+
+### 29.3 Numbers checked
+
+- The darkness of the pasted tubes is 57–110 % (median 94 %) over all 14
+  tubes checked; log chapter 23 gave 79–110 %, which leaves out the one
+  tube found only in part (28 checks, 57 %). The submittal uses the full
+  range.
+- Candidate 35 reads 79.6 %; the text says "more than 75 %" for the five
+  dark candidates, as the chart marks them.
+
+### 29.4 Left out
+
+The significance and air-fraction columns, the counts by ring, the pasted
+copy's candidate count, the volume found against pasted, the first
+darkness measures that were dropped (own voxels, rubber band, footprint)
+beyond one sentence, and the NLM check of the candidates (chapter 5
+mentions it).
+
+### 29.5 Decisions, approved in review
+
+1. Chapter 7 at about 2.7 pages and appendix B at about 0.4.
+2. Figures stay within their sections (`placeins`).
+3. `run/bubble_figures.py` writes pgfplots data; the SVGs remain as the
+   record of step 4.6.
+4. The full range of the pasted tubes' darkness (57–110 %) is reported.

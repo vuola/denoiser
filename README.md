@@ -45,7 +45,7 @@ every test is kept only if it helps to answer it.
 | Artefacts | Told apart from air pockets by the size limit, the bubble test, checking each candidate on slice images, and comparing the rate of candidates in the middle of the scan with the rate near its ends. Candidates at the border of the analysis region (bore-hole rim, surface band) are reported as unresolved |
 | Large volumes | Read and written piece by piece (slices for the mean along z, tiles with a margin for NLM); the scan does not fit in memory. Results equal those of filtering the whole scan at once |
 | Filtering | One command, `denoiser run`, with the method as a setting; every run writes `run_record.txt` with every setting. NLM works on the stored values, so sigma and h are in stored units |
-| Submittal | `latex/submittal.tex` in the 2024 course template, one file per chapter in `latex/submittal/`, references in `latex/submittal.bib` (style `ieeetr`); `make report` builds it and prints the pages per chapter against the budget of log ch. 24.2 (`run/page_budget.py`). Plans show as grey notes until `\plannotesfalse`. Figures copied from publications stay out of the repository; own drawings replace them. Numbers are written by hand and checked against `run/` in the read-through. Charts are drawn with pgfplots from data files written by run scripts (e.g. `run/level_profile.py`). The 2024 material takes 4–8 pages; the measured fibre width (35–40 µm) replaces the 20 µm of the 2024 report; scan settings come from the acquisition files, the 20 µm scan time is an estimate (about 2 h). The NLM settings and the credit for the earlier program go into appendix A |
+| Submittal | `latex/submittal.tex` in the 2024 course template, one file per chapter in `latex/submittal/`, references in `latex/submittal.bib` (style `ieeetr`); `make report` builds it and prints the pages per chapter against the budget of log ch. 24.2 (`run/page_budget.py`). Plans show as grey notes until `\plannotesfalse`. Figures copied from publications stay out of the repository; own drawings replace them. Numbers are written by hand and checked against `run/` in the read-through. Charts are drawn with pgfplots from data files written by run scripts (e.g. `run/level_profile.py`). The 2024 material takes 4–8 pages; the measured fibre width (35–40 µm) replaces the 20 µm of the 2024 report; scan settings come from the acquisition files, the 20 µm scan time is an estimate (about 2 h). The NLM settings and the credit for the earlier program go into appendix A. Figures stay within their sections (`placeins`); the bubble-test charts come from `run/bubble_figures.py` (pgfplots data); the pasted tubes' darkness is reported over all 14 (57–110 %) |
 
 ## 4. Plan
 
@@ -57,7 +57,6 @@ reviewed as before and shows the pages per chapter against the budget.
 
 | Step | Content | Result |
 |---|---|---|
-| 5.5 | Chapter 7: the search for air pockets; appendix B, the candidate list | Draft chapter |
 | 5.6 | Chapters 8–9: discussion, conclusions; abstract, declarations (use of AI); appendix A, the toolkit | Complete draft |
 | 5.7 | Read-through: clarity, terms used the same way throughout, length against the budget, every number checked against `run/` | `latex/submittal/` PDF |
 | 2 | **Refactor** (optional, after the submittal; adds nothing to the answer) the mean along z, classification and pocket search into documented, unit-tested functions; NLM kept in its present tested form; cross-platform comparison | Clean code base |
@@ -152,3 +151,4 @@ Nothing.
 | 5.2 | Submittal chapters 1–4: introduction, X-ray CT with an own cone-beam drawing, rods and scans, the 2024 campaign | [ch. 26](docs/log.md#26-step-52--chapters-14-of-the-submittal) |
 | 5.3 | Submittal chapter 5: noise and denoising | [ch. 27](docs/log.md#27-step-53--chapter-5-of-the-submittal) |
 | 5.4 | Submittal chapter 6: grey levels and materials; chart of the levels by ring; label figure renewed | [ch. 28](docs/log.md#28-step-54--chapter-6-of-the-submittal) |
+| 5.5 | Submittal chapter 7 (the search for air pockets) and appendix B (candidate list); bubble-test charts in pgfplots | [ch. 29](docs/log.md#29-step-55--chapter-7-and-appendix-b-of-the-submittal) |

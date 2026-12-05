@@ -62,9 +62,15 @@
 \usepackage{subcaption}
 \usepackage{booktabs}
 \usepackage{zref-savepos}
+\usepackage[section]{placeins}   % figures stay within their section
 \usepackage{tikz}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.16}
+\usepackage{pgfplotstable}
+% Plot only the rows of a table whose column #1 equals #2
+\pgfplotsset{discard if not/.style 2 args={
+  x filter/.append code={\edef\tempa{\thisrow{#1}}\edef\tempb{#2}%
+    \ifx\tempa\tempb\else\def\pgfmathresult{inf}\fi}}}
 \makenomenclature
 
 % ---------------------------------------------------------------------------

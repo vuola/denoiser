@@ -2,4 +2,77 @@
 \label{sec:scans}
 \chapterstart{scans}
 
-\plan{2 pages. The rods (18.15 mm, provider not named); why thicker rods gave no signal; the instrument (Phoenix nanotom, datos\textbar{}x); one table with three columns: 20 µm, 5 µm, 2.5 µm (Sample3). Sample3: the 2024 rod turned down at its tip (photo), bore hole, fibres, tilt.}
+\paragraph{Rods.}
+An industrial manufacturer provided pultruded glass-fibre rods with an epoxy
+matrix, made for insulator cores, in diameters of 18.15, 25, 41 and 83\,mm.
+The fibres run along the rod; the datasheet gives a glass share of over
+60\,\%. Trial scans of the thicker rods let too little radiation through
+for a usable image, so both 2024 rods (samples~1 and~2) are of 18.15\,mm.
+Zhang \textit{et al.} drilled 1.5\,mm cores out of their rods for scanning
+\cite{zhang_study_2021}; for the recent scan the tip of sample~2 was
+turned down on a lathe to 5.19\,mm over a short length (sample~3,
+Figure~\ref{fig:rods}b). A bore hole of 0.98\,mm runs along it.
+
+\paragraph{Instrument.}
+All scans were made with a Phoenix nanotom micro-CT scanner (Waygate
+Technologies; Figure~\ref{fig:rods}a), controlled and reconstructed with
+its datos\textbar{}x software, version~2.4. Table~\ref{tab:scans} lists the
+settings. The 2024 scans at 20\um\ show the whole cross-section; at 5\um\
+the field of view is the central 5\,mm of the rod. Sample~3 was scanned
+whole at 2.5\um, with the full detector resolution instead of the
+$2\times2$ binned pixels of 2024, and without a beam filter: a 5\,mm rod
+attenuates much less than an 18\,mm one, so a lower voltage suffices.
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.3\textwidth}
+  \includegraphics[width=\linewidth]{figures/2024/instrument.jpg}
+  \caption{}
+\end{subfigure}\hspace{4mm}
+\begin{subfigure}{0.3\textwidth}
+  \includegraphics[width=\linewidth, trim=0 0 0 120, clip]{figures/Puikko.pdf}
+  \caption{}
+\end{subfigure}\hspace{4mm}
+\begin{subfigure}{0.3\textwidth}
+  \includegraphics[width=\linewidth]{figures/sample3_slice_overview.png}
+  \caption{}
+\end{subfigure}
+\caption{(a) The scanner with an 18.15\,mm rod on the rotation stage, the
+X-ray source on the right, the detector on the left. (b) Sample~3: the tip
+of sample~2, turned down. (c) A slice of sample~3 at 2.5\um: glass fibres
+(light) in epoxy (darker), the bore hole in the middle, air around the rod.}
+\label{fig:rods}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Scan settings, from the acquisition files of the scans and the
+2024 report.}
+\label{tab:scans}
+\small
+\begin{tabular}{llll}
+\toprule
+ & \textbf{2024, 20\um} & \textbf{2024, 5\um} & \textbf{Sample 3, 2.5\um} \\
+\midrule
+Samples & 1 and 2 & 1 and 2 & 3 \\
+Tube voltage, current & 80\,kV (sample 1), 100\,kV; 150\,\textmu A & 100\,kV, 150\,\textmu A & 60\,kV, 240\,\textmu A \\
+Beam filter & 0.5\,mm Cu & 0.5\,mm Cu & none \\
+Magnification & 5.0 & 20.0 & 20.0 \\
+Detector pixels & $2\times2$ binned, 0.1\,mm & $2\times2$ binned, 0.1\,mm & 0.05\,mm \\
+Projections over 360\textdegree & 1\,000 (sample 1) & 1\,200 & 1\,600 \\
+Scan time & about 2\,h (estimate) & about 60\,min & about 80\,min \\
+Volume (voxels) & $1142\times1142\times1000$ & $1142\times1142\times1000$ & $2284\times2284\times2304$ \\
+Field of view & whole rod (18.15\,mm) & central 5\,mm & whole rod (5.19\,mm) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Sample 3.}
+The scan covers 5.8\,mm of the rod's length. The fibres measure
+35--40\um\ (about 15 voxels across) and run along the rod axis ($z$) to
+within a few degrees; the rod axis is tilted by 0.9\textdegree\ against
+$z$. Drilling the bore hole damaged a rim of about 0.1\,mm around it, and
+the slices near both ends of the scan are degraded; both are left out of
+the analysis (Section~\ref{sec:materials}). The bore hole and the air
+around the rod give the grey level of air within the same scan, which the
+2024 scans of the rod's interior lacked.

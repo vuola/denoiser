@@ -2,4 +2,69 @@
 \label{sec:xray}
 \chapterstart{xray}
 
-\plan{1.5 pages. Attenuation of X-rays (Beer–Lambert, dependence on energy, atomic number and density) and cone-beam reconstruction, shortened from the 2024 report; the literature review folded in (Withers et al.). One figure.}
+\paragraph{Attenuation.}
+An X-ray beam loses intensity as it passes through matter. A thin layer
+$dz$ removes the fraction $\mu\,dz$, where $\mu$ is the linear attenuation
+coefficient of the material; across an object
+\begin{equation}
+  I = I_0 \exp\Bigl(-\int \mu(z)\,dz\Bigr).
+  \label{eq:beer}
+\end{equation}
+$\mu$ falls steeply with photon energy and rises with the atomic number $Z$
+and the density of the material. At the energies used here photoelectric
+absorption dominates, which grows roughly as $Z^4$
+\cite{als-nielsen_elements_2011}. This is what gives contrast between the
+three materials of the rods: glass (silicon, calcium and aluminium oxides,
+about 2.6\,g/cm$^3$) attenuates most, epoxy (carbon, hydrogen, oxygen,
+about 1.2\,g/cm$^3$) much less, and air hardly at all.
+
+\paragraph{Cone-beam CT.}
+CT, pioneered by Hounsfield and Cormack (Nobel Prize 1979), recovers $\mu$
+at every point of an object from many radiographs taken around it
+\cite{withers_x-ray_2021}. In the cone-beam set-up of
+Figure~\ref{fig:cbct}, a source with a small focal spot sends a cone of
+X-rays through the sample to a flat detector. The sample turns through
+360\textdegree\ on a rotation stage while the detector records a radiograph
+(a projection) at each of 1\,000--1\,600 angles. Each detector row sees one
+slice of the sample from all directions; a reconstruction algorithm
+(filtered back-projection) turns these views into the slice, and the stack
+of slices is a 3D image whose voxel values are proportional to $\mu$.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\small}]
+  % source
+  \fill (0,0) circle (0.08);
+  \node[below left] at (0,-0.1) {source};
+  % cone
+  \fill[blue!8] (0,0) -- (9,2.2) -- (9,-2.2) -- cycle;
+  \draw[blue!50] (0,0) -- (9,2.2) (0,0) -- (9,-2.2);
+  % sample on rotation stage
+  \fill[yellow!60!brown!50] (2.7,-0.75) rectangle (3.3,0.75);
+  \draw (2.7,-0.75) rectangle (3.3,0.75);
+  \draw[->, thick] (3,0.95) -- (3,1.6);
+  \draw[->] (2.7,1.4) arc[start angle=200, end angle=340, x radius=0.32, y radius=0.12];
+  \node[above] at (3,1.6) {rotation axis};
+  \node[below] at (3,-0.8) {sample};
+  % detector
+  \fill[gray!35] (9,-2.4) rectangle (9.25,2.4);
+  \draw (9,-2.4) rectangle (9.25,2.4);
+  \node[right] at (9.3,0) {detector};
+  % distances
+  \draw[<->] (0,-2.7) -- (3,-2.7) node[midway, below] {FOD};
+  \draw[<->] (0,-3.4) -- (9,-3.4) node[midway, below] {FDD};
+\end{tikzpicture}
+\caption{Cone-beam CT. The magnification is $M = \mathrm{FDD}/\mathrm{FOD}$,
+the ratio of the source--detector to the source--object distance; the voxel
+size is the detector pixel size divided by $M$.}
+\label{fig:cbct}
+\end{figure}
+
+\paragraph{Resolution, noise and sample size.}
+Moving the sample towards the source raises the magnification and makes the
+voxels smaller, but the field of view shrinks with them, and each voxel then
+receives fewer photons, so the noise in the image grows. A thick sample
+attenuates the beam so strongly that too few photons reach the detector at
+all. These limits shaped both campaigns: the thicker rods could not be
+imaged, and at the finest voxel size the noise is as large as the
+difference between epoxy and air (Section~\ref{sec:denoising}).

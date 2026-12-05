@@ -34,6 +34,7 @@ in [README.md](../README.md).**
 | 23 | Step 4.6: validation and the bubble test | Done, committed |
 | 24 | Plan for the submittal | Reviewed and approved |
 | 25 | Step 5.1: skeleton of the submittal | Done, committed |
+| 26 | Step 5.2: chapters 1–4 of the submittal | Done, committed |
 
 ---
 
@@ -4642,3 +4643,66 @@ chapter 3) shows the rod only; it is committed with this step.
    that is written once.
 3. **The SVG charts of step 4.6 become PDF** when chapter 7 is written
    (step 5.5); LaTeX cannot include SVG directly.
+
+## 26. Step 5.2 — Chapters 1–4 of the submittal
+
+Status: **done, committed.**
+
+The first four chapters of the submittal: the introduction with the answer,
+X-ray CT in brief, the rods and scans, and the 2024 campaign. The 2024
+material is taken from the 2024 report, shortened and corrected.
+
+### 26.1 Content
+
+| Chapter | Content | Figures and tables |
+|---|---|---|
+| 1 Introduction | Why pores matter in insulator rods; the question; the two campaigns in two items; the answer in one paragraph; a guide to the rest | — |
+| 2 X-ray CT in brief | Attenuation (Beer–Lambert, energy, Z⁴, density) and why glass, epoxy and air differ; cone-beam CT and reconstruction in one paragraph; magnification, noise and sample size as the limits that shaped both campaigns | Fig. 1: cone-beam set-up, own drawing (TikZ) with FOD, FDD and the magnification |
+| 3 Rods and scans | The rods (provider not named); why only 18.15 mm; sample 3 turned down at the tip; the instrument (Phoenix nanotom, Waygate Technologies, datos\|x 2.4); sample 3 in a paragraph | Fig. 2: scanner, turned-down rod, slice of sample 3. Table 1: settings of the three scans side by side |
+| 4 First campaign (2024) | 20 µm: bundles and low-density regions near the surface; 5 µm: round dark spots that stay in place; the histogram test; what it could not decide and the three things the recent work adds | Fig. 3: samples 1 and 2 at 20 µm. Fig. 4: five crops at 20 µm, five at 5 µm. Fig. 5: a 5 µm slice and the histograms of sample 1 |
+
+Pages (`make report`): chapters 1–4 take about 4 pages against a budget of
+8. The script's per-chapter numbers are shifted while figures float onto
+the next page; the count from the PDF is: chapter 1 half a page, chapter 2
+about 1, chapter 3 about 1¼, chapter 4 about 1½. The 2024 material is
+complete at this length; the spare pages go to the reader, not to filling.
+
+### 26.2 Left out of the 2024 report
+
+The wavelength–energy relation, the separate literature review (its one
+point, Hounsfield and Cormack, is in chapter 2), the attenuation sketch,
+the safety arrangements of the lab, tables 2 and 3 (attenuation ranges per
+sample), the histogram of sample 2 (it shows the same as sample 1), and
+the description of Fiji beyond its name.
+
+### 26.3 Corrections to the 2024 report
+
+- **Fibre width:** the 2024 report took the specification's 20 µm. Sample 3
+  measures 35–40 µm (chapter 14), so a fibre spans about two voxels at
+  20 µm and 7–8 at 5 µm.
+- **Scan settings:** from the acquisition files (chapter 24.5): 2 × 2
+  binned 0.05 mm pixels, about 60 min per 5 µm scan. The 20 µm scans have
+  no files; their projections (1 000, sample 1) are from the 2024 report,
+  and their scan time is the project owner's estimate of about 2 hours
+  (the 1 000 s of the 2024 report is dropped).
+- The interpretation of the histograms is sharper than in 2024: a 100 µm
+  cube is mostly fibres and resin, and the noise is as wide as the
+  epoxy–air difference, so the histograms could not decide.
+
+### 26.4 Confirmed by the project owner
+
+1. Sample 3 is the tip of sample 2, turned down; chapters 1 and 3 say so.
+2. The instrument name: the maker (Waygate Technologies, a Baker Hughes
+   business) spells it "Phoenix nanotom" (models nanotom m and nanotom
+   HR), so the text stands.
+3. The 20 µm scan time is not known; about 2 hours is the estimate, marked
+   as such in table 1.
+
+### 26.5 Decisions, approved in review
+
+1. The 2024 material takes about 4 pages, under its budget of 8, without
+   leaving out a finding; anything from 4 to 8 pages is acceptable.
+2. The measured fibre width (35–40 µm) replaces the 20 µm of the 2024
+   report.
+3. The cone-beam drawing is our own and carries the magnification, which
+   Table 1 and the voxel sizes refer to.

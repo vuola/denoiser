@@ -18,7 +18,7 @@ every test is kept only if it helps to answer it.
 | Item | Value |
 |---|---|
 | Scan | `Sample3`: 2284 × 2284 × 2304 voxels, 2.5 µm, 16-bit unsigned little-endian `.vol` with `.vgi`, 24 GB. No further scans will come |
-| Rod | 5.19 mm diameter (radius 1038.5 voxels), fibres along the rod, the whole cross-section in view with air around it. Its axis is tilted 0.9° against z: centre (1137, 1067) in slice 250, (1164, 1077) in slice 2000. The surface comes within 28 voxels of the border of the slices |
+| Rod | The tip of sample 2 of 2024 (18.15 mm), turned down to 5.19 mm diameter (radius 1038.5 voxels), fibres along the rod, the whole cross-section in view with air around it. Its axis is tilted 0.9° against z: centre (1137, 1067) in slice 250, (1164, 1077) in slice 2000. The surface comes within 28 voxels of the border of the slices |
 | Fibres | 35–40 µm, about 15 voxels across, along z to within a few degrees: they move sideways by 0.03 voxels per slice (median; local waviness in random directions, no twist). The scan holds over the material specification |
 | Glass share | 72.6 % of the analysis region (mean along z); 67.8 % next to the bore hole, 70.6–73.4 % elsewhere, the same along the scan. Datasheet: over 60 % |
 | Bore hole | 0.98 mm (radius 197 voxels); axis tilted 1.2° against z, centre (1124, 1109) in slice 250 and (1159, 1122) in slice 2000, about 45 voxels from the rod axis; a damaged rim about 45 voxels wide around it. From slice 1560 upward it holds a faint body that is not air |
@@ -45,7 +45,7 @@ every test is kept only if it helps to answer it.
 | Artefacts | Told apart from air pockets by the size limit, the bubble test, checking each candidate on slice images, and comparing the rate of candidates in the middle of the scan with the rate near its ends. Candidates at the border of the analysis region (bore-hole rim, surface band) are reported as unresolved |
 | Large volumes | Read and written piece by piece (slices for the mean along z, tiles with a margin for NLM); the scan does not fit in memory. Results equal those of filtering the whole scan at once |
 | Filtering | One command, `denoiser run`, with the method as a setting; every run writes `run_record.txt` with every setting. NLM works on the stored values, so sigma and h are in stored units |
-| Submittal | `latex/submittal.tex` in the 2024 course template, one file per chapter in `latex/submittal/`, references in `latex/submittal.bib` (style `ieeetr`); `make report` builds it and prints the pages per chapter against the budget of log ch. 24.2 (`run/page_budget.py`). Plans show as grey notes until `\plannotesfalse`. Figures copied from publications stay out of the repository; own drawings replace them. Numbers are written by hand and checked against `run/` in the read-through. SVG charts are converted to PDF for the report |
+| Submittal | `latex/submittal.tex` in the 2024 course template, one file per chapter in `latex/submittal/`, references in `latex/submittal.bib` (style `ieeetr`); `make report` builds it and prints the pages per chapter against the budget of log ch. 24.2 (`run/page_budget.py`). Plans show as grey notes until `\plannotesfalse`. Figures copied from publications stay out of the repository; own drawings replace them. Numbers are written by hand and checked against `run/` in the read-through. SVG charts are converted to PDF for the report. The 2024 material takes 4–8 pages; the measured fibre width (35–40 µm) replaces the 20 µm of the 2024 report; scan settings come from the acquisition files, the 20 µm scan time is an estimate (about 2 h) |
 
 ## 4. Plan
 
@@ -57,7 +57,6 @@ reviewed as before and shows the pages per chapter against the budget.
 
 | Step | Content | Result |
 |---|---|---|
-| 5.2 | Chapters 1–4: introduction, X-ray CT in brief, rods and scans (`Sample3` is the 2024 rod turned down at its tip, photo `latex/figures/Puikko.pdf`; its scan settings from the metadata of its scan folder), the 2024 campaign (shortened and corrected from the 2024 report). Instrument and software brands are named; the rod provider is not | Draft chapters |
 | 5.3 | Chapter 5: noise and denoising | Draft chapter |
 | 5.4 | Chapter 6: grey levels and materials | Draft chapter |
 | 5.5 | Chapter 7: the search for air pockets; appendix B, the candidate list | Draft chapter |
@@ -152,3 +151,4 @@ Nothing.
 | 4.5 | Search for air pockets, `denoiser pockets`; results at volume limits; calibration in sectors with epoxy from resin pools | [ch. 22](docs/log.md#22-step-45--search-for-air-pockets) |
 | 4.6 | Bubble test (roundness, 20-slice darkness check) against bubbles pasted into the scan; detection limit; air level measured | [ch. 23](docs/log.md#23-step-46--validation-and-the-bubble-test) |
 | 5.1 | Skeleton of the submittal in the 2024 course template; page budget per chapter; author details in an untracked file; 2024 figures checked | [ch. 25](docs/log.md#25-step-51--skeleton-of-the-submittal) |
+| 5.2 | Submittal chapters 1–4: introduction, X-ray CT with an own cone-beam drawing, rods and scans, the 2024 campaign | [ch. 26](docs/log.md#26-step-52--chapters-14-of-the-submittal) |

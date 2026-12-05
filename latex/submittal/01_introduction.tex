@@ -2,4 +2,40 @@
 \label{sec:introduction}
 \chapterstart{introduction}
 
-\plan{1.5 pages. Why pores matter in insulator rods (Zhang et al., Ogbonna et al.); the question: are there air bubbles in the epoxy?; the two scan campaigns (2024 at 20 and 5 µm, Sample3 at 2.5 µm); the answer in one paragraph.}
+Glass-fibre rods bound with epoxy resin form the load-bearing core of
+composite insulators on high-voltage lines. The rod must be uniform: a gas
+pore in the resin is a weak spot where the electric field concentrates,
+where partial discharges and heating can start, and where cracks can grow
+under mechanical load. Once such voids join into a path, water can enter it
+in outdoor use \cite{ogbonna_review_2022}. Zhang \textit{et al.} used X-ray
+computed tomography (CT) to find holes in insulator rods and compared it with
+a dye test \cite{zhang_study_2021}.
+
+This report asks one question: \textbf{are there air bubbles in the epoxy of
+the rods?} It brings together two pieces of work on the same rods, both with
+the micro-CT scanner of the Department of Physics, University of Helsinki.
+
+\begin{description}
+\item[The 2024 campaign] scanned two rods of 18.15\,mm diameter at voxel
+  sizes of 20 and 5\um\ and inspected the slices by eye. It found dark spots
+  that looked like bubbles, but could not tell whether they held air or
+  only more resin than their surroundings (Section~\ref{sec:campaign2024}).
+\item[The recent work] scanned the tip of the second rod, turned down to
+  5.19\,mm, at 2.5\um\ (sample~3), and wrote a program to answer the
+  question from the scan: it reduces the noise, measures the grey levels of
+  glass, epoxy and air across the rod, searches for regions as dark as air,
+  and tests each region against artificial bubbles pasted into the scan
+  (Sections~\ref{sec:denoising}--\ref{sec:pockets}).
+\end{description}
+
+\paragraph{The answer.}
+Sample~3 holds no air bubble of 30\um\ or more; bubbles of that size are
+found reliably when pasted into the scan. Of 3\,977 dark regions, two are
+likely thin voids running along the fibres, about 10\um\ wide and 0.15\,mm
+long. Three regions at the border of the analysed volume remain unresolved.
+All other dark regions are resin of lower density, not air.
+
+Section~\ref{sec:xray} outlines how CT works, Section~\ref{sec:scans}
+describes the rods and the scans, and the remaining sections follow the
+work in order. Section~\ref{sec:discussion} discusses what the answer covers
+and what it does not.

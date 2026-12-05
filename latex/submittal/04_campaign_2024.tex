@@ -2,4 +2,86 @@
 \label{sec:campaign2024}
 \chapterstart{campaign2024}
 
-\plan{3 pages. 20 µm overview; low-density areas near the surface follow how the fibres bend; 5 µm: dark dots that look like bubbles; their histograms could not tell air from epoxy, because the noise is about as large as the epoxy–air difference.}
+The 2024 scans were viewed slice by slice and as animations through the
+stack in Fiji \cite{schindelin_fiji_2012}, looking for dark regions in the
+epoxy that could be gas.
+
+\paragraph{20\um: the whole rod.}
+At 20\um\ a fibre spans only about two voxels, so single fibres are not
+resolved and the slices show grey texture without sharp edges
+(Figure~\ref{fig:overview20}). Darker regions are places with fewer fibres
+and more epoxy. In the animations, fibres move in large bundles that shift
+and turn together, and the darker gaps lie between bundles. The darkest
+regions seen (Figure~\ref{fig:crops}, top) lie mostly near the surface and
+curve with it. Their regular position and shape point to how the fibres
+were laid, bending near the surface of the rod, rather than to defects.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.62\linewidth]{figures/2024/20um/overview_samples1_2.png}
+\caption{Slices of samples 1 (left, 80\,kV) and 2 (right, 100\,kV) at
+20\um, the whole 18.15\,mm cross-section.}
+\label{fig:overview20}
+\end{figure}
+
+\paragraph{5\um: the centre of the rod.}
+At 5\um\ a fibre spans 7--8 voxels and single fibres can be seen. The noise
+is strong, so for viewing only, each voxel was replaced by the median of 16
+voxels along the rod axis (80\um), the direction in which the structure
+hardly changes (Figure~\ref{fig:slice5}a); all values below are from the
+unfiltered scan. Besides the moving gaps between bundles, the slices show
+small dark spots that stay in place from slice to slice
+(Figure~\ref{fig:crops}, bottom). Their round shape suggested gas bubbles.
+
+\begin{figure}[h]
+\centering
+\newcommand{\crop}[1]{\includegraphics[width=0.18\linewidth, height=2.6cm]{figures/2024/#1}}
+\crop{20um/sample1a_slice26.png}\hfill
+\crop{20um/sample1d_slice498.png}\hfill
+\crop{20um/sample2a_slice156.png}\hfill
+\crop{20um/sample2c_slice536.png}\hfill
+\crop{20um/sample2e_slice884.png}\\[1.5mm]
+\crop{5um/sample1b_slice74.png}\hfill
+\crop{5um/sample1c_slice139.png}\hfill
+\crop{5um/sample2b_slice231.png}\hfill
+\crop{5um/sample2c_slice432.png}\hfill
+\crop{5um/sample2e_slice722.png}
+\caption{Dark regions found by eye. Top: at 20\um, low-density regions near
+the surface of samples 1 and 2. Bottom: at 5\um, round dark spots that stay
+in place along the rod.}
+\label{fig:crops}
+\end{figure}
+
+\paragraph{The test: grey-level histograms.}
+A gas-filled pore should attenuate less than epoxy. For five spots in each
+sample, the histogram of the unfiltered voxel values in a cube of 100\um\
+around the spot was compared with that of the whole central cylinder (the
+90 slices at each end of the scan left out). The spots' histograms are
+shifted only slightly towards lower attenuation and overlap the background
+almost entirely; none shows a separate peak where air would lie
+(Figure~\ref{fig:slice5}b).
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.36\textwidth}
+  \includegraphics[width=\linewidth]{figures/2024/5um/sample1_slice239_median16.png}
+  \caption{}
+\end{subfigure}\hspace{6mm}
+\begin{subfigure}{0.48\textwidth}
+  \includegraphics[width=\linewidth]{figures/2024/5um/sample1_histogram.png}
+  \caption{}
+\end{subfigure}
+\caption{Sample 1 at 5\um. (a) A slice of the central 5\,mm, median of 16
+slices along the rod axis. (b) Histograms of five dark spots (colours)
+against the whole central cylinder (black).}
+\label{fig:slice5}
+\end{figure}
+
+\paragraph{What the campaign could not decide.}
+A 100\um\ cube holds mostly fibres and resin around a spot of a few tens
+of micrometres, and the noise of single voxels is as wide as the difference
+between epoxy and air. The histograms therefore could not tell a small
+bubble from a pocket of extra resin. Three things were missing: a grey
+level of air measured within the same scan, less noise, and a test of what
+a real bubble would look like in the scan. The recent work supplies all
+three.

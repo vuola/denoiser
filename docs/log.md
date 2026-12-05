@@ -32,6 +32,7 @@ in [README.md](../README.md).**
 | 21 | Decision point D: NLM or mean along z | Done, committed |
 | 22 | Step 4.5: search for air pockets | Done, committed |
 | 23 | Step 4.6: validation and the bubble test | Done, committed |
+| 24 | Plan for the submittal | Reviewed and approved |
 
 ---
 
@@ -4443,3 +4444,100 @@ in the synthetic calibration (bore-hole air, a band of air outside the rod,
 the linear level between, the refusal when no outside air is in view), and
 the kept voxels of the pocket search (all voxels of the largest pocket,
 none of the smaller ones, the CSV).
+
+## 24. Plan for the submittal
+
+Status: **reviewed and approved; the plan of section 24.4 is in README
+section 4.**
+
+The work is to be submitted as one report that covers both the 2024 scans
+(the lab report in `latex/2024_report/`, kept local) and this project. The
+recent work must not take an excessive share of the pages: each part is
+written compactly, with the essential methods and findings, and clarity for
+the reader comes first.
+
+### 24.1 The 2024 report
+
+Kept:
+
+- why pores matter in insulator rods (Zhang et al., Ogbonna et al.);
+- X-ray attenuation and cone-beam CT, with the reconstruction figure;
+- the instrument and the scan settings; the thicker rods gave no usable
+  signal;
+- at 20 µm, the low-density areas near the surface follow how the fibres
+  bend;
+- at 5 µm, dark dots that look like bubbles; their histograms could not
+  tell air from epoxy. This is where the recent work starts: in the scan the
+  noise is about as large as the difference between epoxy and air.
+
+To fix:
+
+- the conclusions and the declarations are still template text;
+- table 1 lists "Total scan time test" twice, and 1000 s does not fit
+  "several hours"; the three tables share one label;
+- Z⁴ is called exponential; typos ("the s produces", "CBTC");
+- `references.bib` holds 120 entries, 4 of them cited;
+- the title page holds name, student number and email, and the repository
+  is public: these move to an untracked `latex/author.tex` (step 5.1), and
+  the folder stays out of git until then.
+
+### 24.2 Chapter structure and page budget
+
+| # | Chapter | Content | Pages |
+|---|---|---|---|
+| — | Abstract | The question and the answer in five sentences | ¼ |
+| 1 | Introduction | Why pores matter; the question; the two scan campaigns; the answer in one paragraph | 1½ |
+| 2 | X-ray CT in brief | Attenuation and cone-beam reconstruction, from 2024 sections 1–3; the literature review folded in; one figure | 1½ |
+| 3 | Rods and scans | Rods, instrument, one table with three columns (20 µm, 5 µm, 2.5 µm `Sample3`); the geometry of `Sample3` (bore hole, fibres, tilt) | 2 |
+| 4 | First campaign (2024): looking at the slices | 20 µm overview and the low-density areas near the surface; 5 µm dark dots and histograms; why looking alone could not decide | 3 |
+| 5 | Noise and denoising | Neighbouring voxels share noise; the mean along z as the filter, NLM as the check (decision D); one figure | 2½ |
+| 6 | Grey levels and materials | Analysis region, levels per cell, measured air, classification; glass share 72.6 % against the datasheet's over 60 %; one figure | 2½ |
+| 7 | The search for air pockets | Seeds and candidates; one table of counts at the volume limits; the bubble test against pasted bubbles; the detection limit; candidates 11 and 26 | 3½ |
+| 8 | Discussion | What the answer covers and what not (one 5 mm rod, the 25–30 µm limit, the regions at the border); how it relates to the 2024 dots; recommendations | 1½ |
+| 9 | Conclusions | 250–450 words of running text, as the template asks | ½ |
+| — | Declarations | Acknowledgements; use of AI (the toolkit was written with Claude) | ¼ |
+| A | Appendix: the toolkit | Commands, run records, tests, how to repeat the analysis; a pointer to the repository and this log | 2 |
+| B | Appendix: candidate list | The 18 candidates of 2 000 voxels or more | 1 |
+
+About 7 pages for 2024 (chapters 2–4), 8½ for the recent work (chapters
+5–7), 3 for the frame. In the report each method is a few sentences, the key
+numbers, one figure. Left to this log, with at most a sentence in the report:
+the baseline and phantom scores, the faults of the original program, the
+accuracy proofs of the filters, methods that were dropped (the ratio k, the
+other darkness readings), the step history.
+
+### 24.3 Writing in the workflow
+
+- Phase 5 replaces the phase 4 report (step 4.7) and the final report
+  (step 3). `latex/phase1.tex` stays as an internal record.
+- Each step goes through README section 7 and a log chapter and is
+  committed on approval, as before. Its review shows the pages per chapter
+  against the budget of section 24.2.
+- Figures are rendered by the run scripts into `latex/figures/`; the 2024
+  figures go to `latex/figures/2024/` after a check for lab and personal
+  details.
+- Optional: a script that writes the key numbers from the `run/` tables
+  into `latex/submittal/numbers.tex`, so the text cannot drift from the
+  results. Decided in step 5.1.
+- The refactor (step 2) adds nothing to the answer: after the submittal, or
+  dropped. Appendix A describes the code at the commit the report refers to.
+
+### 24.4 Steps
+
+| Step | Content |
+|---|---|
+| 5.1 | Skeleton in `latex/submittal/`, one `.tex` per chapter, `make report`; template chosen; 2024 figures checked and moved; references cut; `latex/author.tex` |
+| 5.2 | Chapters 1–4 |
+| 5.3 | Chapter 5 |
+| 5.4 | Chapter 6 |
+| 5.5 | Chapter 7, appendix B |
+| 5.6 | Chapters 8–9, abstract, declarations, appendix A |
+| 5.7 | Read-through: clarity, consistent terms, length, numbers against `run/` |
+
+### 24.5 Open points
+
+1. The template: the course template of 2024 (`timet.sty`) or the plainer
+   style of `phase1.tex`.
+2. How `Sample3` was obtained and scanned (source rod; scan settings not in
+   its `.vgi`), for chapter 3.
+3. Whether the names of the instrument maker and its software may appear.

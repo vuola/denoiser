@@ -48,11 +48,22 @@ every test is kept only if it helps to answer it.
 
 ## 4. Plan
 
+Phase 5 is the submittal: one report of the 2024 scans and of this work,
+about 20 pages and about 3 pages of appendices, chapter structure and page
+budget in [log ch. 24](docs/log.md#24-plan-for-the-submittal). It replaces
+the phase 4 report and the final report of the earlier plan. Each step is
+reviewed as before and shows the pages per chapter against the budget.
+
 | Step | Content | Result |
 |---|---|---|
-| 4.7 | Phase 4 report | `latex/phase4.tex`, PDF |
-| 2 | **Refactor** the mean along z, classification and pocket search into documented, unit-tested functions; NLM kept in its present tested form; cross-platform comparison | Clean code base |
-| 3 | **Final report**: method, results, user manual | `latex/report.tex`, PDF |
+| 5.1 | **Skeleton**: one `.tex` per chapter in `latex/submittal/`, built by `make report`; the template chosen; the 2024 figures checked for lab and personal details and moved to `latex/figures/2024/`; the references cut to those cited; name, student number and email in an untracked `latex/author.tex` | Report that builds, empty chapters |
+| 5.2 | Chapters 1–4: introduction, X-ray CT in brief, rods and scans, the 2024 campaign (shortened and corrected from the 2024 report) | Draft chapters |
+| 5.3 | Chapter 5: noise and denoising | Draft chapter |
+| 5.4 | Chapter 6: grey levels and materials | Draft chapter |
+| 5.5 | Chapter 7: the search for air pockets; appendix B, the candidate list | Draft chapter |
+| 5.6 | Chapters 8–9: discussion, conclusions; abstract, declarations (use of AI); appendix A, the toolkit | Complete draft |
+| 5.7 | Read-through: clarity, terms used the same way throughout, length against the budget, every number checked against `run/` | `latex/submittal/` PDF |
+| 2 | **Refactor** (optional, after the submittal; adds nothing to the answer) the mean along z, classification and pocket search into documented, unit-tested functions; NLM kept in its present tested form; cross-platform comparison | Clean code base |
 
 ## 5. Build and use
 
@@ -102,6 +113,9 @@ No `-ffast-math`, so results compare between machines.
 - The repository holds no scan data, no lab paths and no details of the
   machines used; `ORIGINAL_CODE/` and `data/` (except `data/README.txt`)
   stay local.
+- `latex/2024_report/` (the 2024 report) stays local and out of git: its
+  title page holds personal data. Step 5.1 moves these to the untracked
+  `latex/author.tex`.
 - Figures for the reports go to `latex/figures/`, rendered from the scans
   by `python run/figures.py`. Reports are built to PDF on demand with
   `make report`; the PDFs are not tracked.

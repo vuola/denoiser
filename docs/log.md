@@ -36,6 +36,7 @@ in [README.md](../README.md).**
 | 25 | Step 5.1: skeleton of the submittal | Done, committed |
 | 26 | Step 5.2: chapters 1–4 of the submittal | Done, committed |
 | 27 | Step 5.3: chapter 5 of the submittal | Done, committed |
+| 28 | Step 5.4: chapter 6 of the submittal | Done, committed |
 
 ---
 
@@ -4746,3 +4747,54 @@ the settings of NLM, and the drift tables. They stay in this log.
    earlier program (Väisänen's C++ filter, the ImageJ plugin of Behnel and
    Wagner) go into appendix A, where the program is described; chapter 5
    only says that NLM was rewritten from an earlier lab program and tested.
+
+## 28. Step 5.4 — Chapter 6 of the submittal
+
+Status: **done, committed.**
+
+Chapter 6, "Grey levels and materials": the analysis region, why the grey
+levels must be measured locally, the cells, air measured in the scan, the
+labels and the glass share, and why the air label of single voxels is not
+air content.
+
+### 28.1 Content
+
+| Paragraph | Content | Source |
+|---|---|---|
+| Analysis region | What is left out and why (bore hole and rim within 0.65 mm of its axis, outer 0.25 mm, degraded end slices); axes fitted as lines; 4.47 × 10⁹ voxels, 70 mm³, 4.4 mm long | Chapter 18 |
+| The levels change across the rod | Epoxy 15 100 → 15 550, glass 19 000 → 19 750 from bore hole to surface, air darkening; up to 700 around the rod; one threshold would fail; 881 cells; glass the upper peak, epoxy from resin pools only | Chapters 19, 22 |
+| Air measured in the scan | Bore hole 14 320, band 75–250 µm outside the rod 13 610–13 860, linear between; the ratio shortcut 850 too high; epoxy 870–1 700 above air | Chapter 23 |
+| Labelling the voxels | Midpoint thresholds interpolated between cells; 72.6 / 26.2 / 1.3 %; glass 67.8 % at the bore hole, 70.6–73.4 % elsewhere; datasheet over 60 % | Chapters 20, 23 |
+| Closing | The 1.3 % air label is noise in epoxy (threshold 1.2–2.3 filtered noise units below epoxy), not air content; a bubble is a compact region dark throughout, which leads to chapter 7 | Chapter 20 |
+
+Figures: Fig. 7, the grey levels of glass, epoxy and air by ring
+(pgfplots, from `latex/figures/levels_by_ring.dat`); Fig. 8, part of a
+slice filtered and labelled (`labels_slice.png`).
+
+Pages: about 1.3 against a budget of 2.5. Chapters 1–6 take about 6.6
+pages against 13.5.
+
+### 28.2 New and renewed files
+
+- `run/level_profile.py` averages the calibration and classification cells
+  by ring and writes `latex/figures/levels_by_ring.dat` (radius in mm,
+  epoxy, glass, air, noise, glass share), which the chart reads.
+- `latex/figures/labels_slice.png` rendered again (`python run/figures.py
+  --only labels_slice`): the figure of step 4.4 still showed the air label
+  with the air level of that step (4.2 % air); the labels of step 4.6 give
+  1.3 %.
+- `pgfplots` added to the preamble.
+
+### 28.3 Left out
+
+The cell rules in detail (fewer than 20 000 pool voxels, the nearest ring),
+the minimum separation of the peaks, the k ratio and its history, the
+sector drift tables, and the NLM blocks' glass shares.
+
+### 28.4 Decisions, approved in review
+
+1. Chapter 6 at about 1.3 pages, under its budget.
+2. **Charts are drawn with pgfplots from data files written by run
+   scripts,** so they share the report's fonts. This replaces decision 3 of
+   step 5.1 (SVG converted to PDF): the two charts of step 4.6 are redrawn
+   this way in step 5.5.

@@ -2,4 +2,90 @@
 \label{sec:materials}
 \chapterstart{materials}
 
-\plan{2.5 pages. Analysis region; levels per cell; measured air; classification; glass share 72.6 \% against the datasheet's over 60 \%. One figure.}
+To call a dark region air, one has to know what grey level air, epoxy and
+glass have at that place in the scan. This section measures these levels
+across sample~3 and labels every voxel as glass, epoxy or air.
+
+\paragraph{Analysis region.}
+Three parts of the scan are left out: the bore hole with the rim damaged by
+drilling (everything within 0.65\,mm of the bore-hole axis), the outer
+0.25\,mm of the rod, where the surface blurs into the air, and the slices
+near both ends of the scan, which are degraded. The axes of the rod and of
+the bore hole are fitted as straight lines to their outlines along the
+scan. The region kept holds $4.47\times10^9$ voxels, 70\,mm$^3$ of
+material over a length of 4.4\,mm.
+
+\paragraph{The levels change across the rod.}
+The grey level of a material is not the same everywhere in the scan.
+From the bore hole to the surface, epoxy brightens from about 15\,100 to
+15\,550 counts and glass from 19\,000 to 19\,750, while air darkens
+(Figure~\ref{fig:levels}); around the rod the levels drift by up to 700
+counts. Such drifts are common in CT, where the beam's spectrum hardens
+on its way through the sample. One fixed threshold for the whole scan
+would therefore label too much or too little as air near the surface.
+
+The levels are measured instead in 881 small cells: 125 slices long,
+100 voxels (0.25\,mm) wide in radius, and 45\textdegree\ around the rod.
+In each cell the histogram of the filtered scan has two peaks. The upper
+one is glass. Epoxy is taken only from the larger resin pools (voxels with
+no glass within two voxels), because the thin resin films between fibres
+are brightened by the blur of the glass around them.
+
+\paragraph{Air measured in the scan.}
+Air needs no assumption either: it is measured inside the rod, in the bore
+hole (14\,320 counts), and outside, in a band 75--250\um\ beyond the rod
+surface (13\,610--13\,860). Between the two, air is taken as linear in the
+distance from the rod axis. A shortcut that scales air with the contrast
+of glass and epoxy would put air in the outer rod 850 counts too high, as
+the measured outside air shows. Epoxy then lies 870 (at the bore hole) to
+1\,700 counts (near the surface) above air.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.58\textwidth, height=5.2cm,
+  xlabel={distance from the rod axis (mm)}, ylabel={grey level (counts)},
+  xmin=0.5, xmax=2.5, ymin=13500, ymax=20200,
+  scaled y ticks=false, yticklabel style={/pgf/number format/.cd, 1000 sep={\,}},
+  legend style={at={(1.03,0.5)}, anchor=west, draw=none, font=\small},
+  tick label style={font=\small}, label style={font=\small},
+  every axis plot/.append style={thick, mark=*, mark size=1.3pt}]
+\addplot[black] table[x=radius, y=glass] {figures/levels_by_ring.dat};
+\addplot[blue!70!black] table[x=radius, y=epoxy] {figures/levels_by_ring.dat};
+\addplot[red!80!black] table[x=radius, y=air] {figures/levels_by_ring.dat};
+\legend{glass, epoxy, air}
+\end{axis}
+\end{tikzpicture}
+\caption{Grey levels of sample 3 by ring around the rod axis (mean of the
+cells of each ring). The analysis region starts outside the bore hole and
+its rim and ends 0.25\,mm inside the surface, 2.35\,mm from the axis. The
+noise of one voxel is 820--910 counts.}
+\label{fig:levels}
+\end{figure}
+
+\paragraph{Labelling the voxels.}
+Each voxel of the filtered scan is labelled with the levels of its place,
+interpolated between the cell centres: glass at or above the midpoint
+between epoxy and glass, air below the midpoint between air and epoxy,
+epoxy in between (Figure~\ref{fig:labels}). The analysis region is
+72.6\,\% glass, 26.2\,\% epoxy and 1.3\,\% air. The glass share is
+67.8\,\% next to the bore hole and 70.6--73.4\,\% elsewhere, and the same
+along the scan; the datasheet asks for over 60\,\%.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/labels_slice.png}
+\caption{Part of a slice of sample 3 ($400\times400$ voxels, 1\,mm), filtered
+(left) and labelled (right): glass light grey, epoxy dark grey, air red,
+the bore-hole exclusion black at the right edge.}
+\label{fig:labels}
+\end{figure}
+
+The 1.3\,\% labelled air is not air content. Even after filtering, the air
+threshold lies only 1.2--2.3 noise units below epoxy, so noise alone pushes
+some epoxy voxels below it; Figure~\ref{fig:labels} shows them as scattered
+single red voxels and small groups in the resin pools. A bubble would be a
+compact region that is dark throughout. Finding such regions, and telling
+them from resin pools that are merely dark by chance, is the task of the
+next section.

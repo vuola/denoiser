@@ -1,7 +1,6 @@
 %%
 %% Submittal: the 2024 micro-CT scans of glass-fibre rods and the search
-%% for air bubbles in Sample3 (phase 5 of the project, README section 4;
-%% chapter structure and page budget in docs/log.md chapter 24).
+%% for air bubbles in Sample3.
 %%
 %% Built with `make report` (latexmk on the second machine). Chapters are in
 %% submittal/, one file each. Name, student number and email are read from
@@ -63,7 +62,6 @@
 \usepackage[export]{adjustbox}
 \usepackage{subcaption}
 \usepackage{booktabs}
-\usepackage{zref-savepos}
 \usepackage{placeins}   % \FloatBarrier before the back matter
 \usepackage{tikz}
 \usepackage{pgfplots}
@@ -80,11 +78,6 @@
 \newcommand{\um}{\,\textmu m}
 \newcommand{\x}{\ensuremath{\times}}
 \newcommand{\code}[1]{\texttt{#1}}
-
-% Page budget: \chapterstart{key} marks where a chapter begins, so that
-% run/page_budget.py can measure each chapter against its budget from the
-% .aux file.
-\newcommand{\chapterstart}[1]{\zsavepos{budget-#1}\label{budget-#1}}
 
 % Plan notes: what a chapter is to hold, shown in grey while drafting.
 % Set \plannotesfalse for the final PDF.
@@ -136,9 +129,7 @@
 \input{submittal/appendix_b_candidates}
 
 \FloatBarrier
-\chapterstart{references}
 \bibliographystyle{ieeetr}
 \bibliography{submittal}
 
-\chapterstart{end}
 \end{document}

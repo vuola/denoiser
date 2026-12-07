@@ -45,19 +45,12 @@ every test is kept only if it helps to answer it.
 | Artefacts | Told apart from air pockets by the size limit, the bubble test, checking each candidate on slice images, and comparing the rate of candidates in the middle of the scan with the rate near its ends. Candidates at the border of the analysis region (bore-hole rim, surface band) are reported as unresolved |
 | Large volumes | Read and written piece by piece (slices for the mean along z, tiles with a margin for NLM); the scan does not fit in memory. Results equal those of filtering the whole scan at once |
 | Filtering | One command, `denoiser run`, with the method as a setting; every run writes `run_record.txt` with every setting. NLM works on the stored values, so sigma and h are in stored units |
-| Submittal | `latex/submittal.tex` in the 2024 course template, one file per chapter in `latex/submittal/`, references in `latex/submittal.bib` (style `ieeetr`); `make report` builds it and prints the pages per chapter against the budget of log ch. 24.2 (`run/page_budget.py`). Plans show as grey notes until `\plannotesfalse`. Figures copied from publications stay out of the repository; own drawings replace them. Numbers are written by hand and checked against `run/` in the read-through. Charts are drawn with pgfplots from data files written by run scripts (e.g. `run/level_profile.py`). The 2024 material takes 4–8 pages; the measured fibre width (35–40 µm) replaces the 20 µm of the 2024 report; scan settings come from the acquisition files, the 20 µm scan time is an estimate (about 60 min). The NLM settings and the credit for the earlier program go into appendix A. Figures float freely (`[htbp]`), with `\FloatBarrier` only before the declarations, the appendices and the references; the bubble-test charts come from `run/bubble_figures.py` (pgfplots data); the pasted tubes' darkness is reported over all 14 (57–110 %). The draft is complete (about 12 pages against 21.75); the acknowledgement names and the AI use of the 2024 report are left to the author as grey notes, and the plan notes stay on until they are filled in. After the read-through: 13 pages (11.3 against 21.75), one term "the analysed volume", σ in the nomenclature, numbers checked against `run/` |
 
 ## 4. Plan
 
-Phase 5 is the submittal: one report of the 2024 scans and of this work,
-about 20 pages and about 3 pages of appendices, chapter structure and page
-budget in [log ch. 24](docs/log.md#24-plan-for-the-submittal). It replaces
-the phase 4 report and the final report of the earlier plan. Each step is
-reviewed as before and shows the pages per chapter against the budget.
-
 | Step | Content | Result |
 |---|---|---|
-| 2 | **Refactor** (optional, after the submittal; adds nothing to the answer) the mean along z, classification and pocket search into documented, unit-tested functions; NLM kept in its present tested form; cross-platform comparison | Clean code base |
+| 2 | **Refactor** (optional; adds nothing to the answer) the mean along z, classification and pocket search into documented, unit-tested functions; NLM kept in its present tested form; cross-platform comparison | Clean code base |
 
 ## 5. Build and use
 
@@ -67,7 +60,7 @@ make test                 # unit tests
 make test SANITIZE=1      # with address and undefined-behaviour checks (Linux)
 make bruteforce           # reference filter -> build/denoiser_bruteforce
 make remote-test          # tests of the last commit on the second machine
-make report               # submittal -> latex/submittal.pdf and its page budget, built on the second machine
+make report               # latex/submittal.tex -> latex/submittal.pdf, built on the second machine
 make report REPORT=phase1 # phase 1 report -> latex/phase1.pdf
 ```
 
@@ -109,7 +102,7 @@ No `-ffast-math`, so results compare between machines.
   machines used; `ORIGINAL_CODE/` and `data/` (except `data/README.txt`)
   stay local.
 - `latex/2024_report/` (the 2024 report) stays local and out of git: its
-  title page holds personal data. Step 5.1 moves these to the untracked
+  title page holds personal data. Author details are kept in the untracked
   `latex/author.tex`.
 - Figures for the reports go to `latex/figures/`, rendered from the scans
   by `python run/figures.py`. Reports are built to PDF on demand with
@@ -145,10 +138,3 @@ Nothing.
 | D | Decision: mean along z (R = 8) is the filter method, NLM a check; phase 5 dropped; fibre drift measured | [ch. 21](docs/log.md#21-decision-point-d--nlm-or-mean-along-z) |
 | 4.5 | Search for air pockets, `denoiser pockets`; results at volume limits; calibration in sectors with epoxy from resin pools | [ch. 22](docs/log.md#22-step-45--search-for-air-pockets) |
 | 4.6 | Bubble test (roundness, 20-slice darkness check) against bubbles pasted into the scan; detection limit; air level measured | [ch. 23](docs/log.md#23-step-46--validation-and-the-bubble-test) |
-| 5.1 | Skeleton of the submittal in the 2024 course template; page budget per chapter; author details in an untracked file; 2024 figures checked | [ch. 25](docs/log.md#25-step-51--skeleton-of-the-submittal) |
-| 5.2 | Submittal chapters 1–4: introduction, X-ray CT with an own cone-beam drawing, rods and scans, the 2024 campaign | [ch. 26](docs/log.md#26-step-52--chapters-14-of-the-submittal) |
-| 5.3 | Submittal chapter 5: noise and denoising | [ch. 27](docs/log.md#27-step-53--chapter-5-of-the-submittal) |
-| 5.4 | Submittal chapter 6: grey levels and materials; chart of the levels by ring; label figure renewed | [ch. 28](docs/log.md#28-step-54--chapter-6-of-the-submittal) |
-| 5.5 | Submittal chapter 7 (the search for air pockets) and appendix B (candidate list); bubble-test charts in pgfplots | [ch. 29](docs/log.md#29-step-55--chapter-7-and-appendix-b-of-the-submittal) |
-| 5.6 | Submittal discussion, conclusions, abstract, declarations (use of AI) and appendix A; the draft is complete | [ch. 30](docs/log.md#30-step-56--discussion-conclusions-abstract-declarations-appendix-a) |
-| 5.7 | Read-through of the submittal: numbers checked, terms unified, chart labels readable, floats placed freely; 13 pages | [ch. 31](docs/log.md#31-step-57--read-through-of-the-submittal) |

@@ -54,15 +54,35 @@ every test is kept only if it helps to answer it.
 
 ## 5. Build and use
 
+Requirements, on Linux, Windows or macOS:
+
+- **Program and tests:** a C++17 compiler with OpenMP (g++) and GNU make.
+  Linux: the distribution's `g++` and `make` (e.g. `build-essential`).
+  Windows: MinGW-w64 g++ (MSYS2 or WinLibs) and GNU make, with the Unix
+  tools of Git for Windows on the PATH. macOS: Homebrew GCC, as Apple's
+  clang has no OpenMP; build with `make CXX=g++-14` (the installed version).
+- **Scripts in `run/`:** Python 3, standard library only.
+- **Reports:** a TeX distribution with `latexmk` and Perl: TeX Live, or
+  MiKTeX on Windows (it installs missing LaTeX packages on first use).
+
+`make check-tools` shows which of these are found. Everything builds and
+runs on one machine:
+
 ```
 make                      # program -> build/denoiser
 make test                 # unit tests
 make test SANITIZE=1      # with address and undefined-behaviour checks (Linux)
 make bruteforce           # reference filter -> build/denoiser_bruteforce
-make remote-test          # tests of the last commit on the second machine
-make report               # latex/submittal.tex -> latex/submittal.pdf, built on the second machine
+make report               # latex/submittal.tex -> latex/submittal.pdf
 make report REPORT=phase1 # phase 1 report -> latex/phase1.pdf
+make check-tools          # which of the needed tools are found
+make help                 # every target and option
 ```
+
+A second machine is optional. With `REMOTE=host` (an SSH host with a clone
+of the repository in `~/denoiser`, or in `REMOTE_DIR`), `make remote-test
+REMOTE=host` runs the tests of the last commit there, and `make report
+REMOTE=host` builds the report there instead of locally.
 
 ```
 denoiser info    <scan>                     size, type, voxel size, statistics
@@ -86,9 +106,8 @@ denoiser pockets <scan> --levels CSV --region FILE --out CSV [--volume-limits V1
 `--header`). `denoiser --help` lists every option.
 
 Tools: C++17, OpenMP, GNU make, doctest; Python scripts use only the
-standard library. Builds and tests run on the Windows development machine
-(MinGW) and on a second Linux machine with an NVIDIA GPU, SSH alias `gpu`.
-No `-ffast-math`, so results compare between machines.
+standard library. Developed and tested on Windows (MinGW) and Linux. No
+`-march=native` and no `-ffast-math`, so results compare between machines.
 
 ## 6. Workflow
 

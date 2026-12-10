@@ -1,26 +1,35 @@
-# denoiser - build, test and remote-test targets.
+# denoiser - build, test and report targets. Everything runs on this machine;
+# only the targets given REMOTE=host use a second one.
 #
 #   make               build the program            -> build/denoiser
 #   make test          build and run the unit tests -> build/run_tests
 #   make reference     build the original, unchanged filter -> build/denoiser_reference
 #                      and its one-worker variant          -> build/denoiser_reference_1w
 #   make bruteforce    build the slow definition-based filter -> build/denoiser_bruteforce
+#   make report        build a report with latexmk -> latex/<name>.pdf
+#                      (REPORT=submittal by default, REPORT=phase1 for the
+#                      phase 1 report; auxiliary files go to build/latex/)
+#   make check-tools   show which of the needed tools are found
 #   make clean         remove all build output
-#   make remote-test   run the tests of the last commit on the remote machine
-#   make report        build a report on the remote machine -> latex/<name>.pdf
-#                      (REPORT=submittal by default;
-#                      REPORT=phase1 for the phase 1 report)
+#   make remote-test REMOTE=host  run the tests of the last commit on host
 #   make help          list the targets
 #
 # Options (append to the command, e.g. "make test SANITIZE=1"):
 #   SANITIZE=1   build with address and undefined-behaviour checks into
 #                build-san/ (Linux only; MinGW on Windows has no sanitizers)
-#   REMOTE=name  SSH host alias of the remote machine (default: gpu)
+#   CXX=...      the C++ compiler (default g++; it needs OpenMP, so on macOS
+#                use Homebrew GCC, e.g. CXX=g++-14)
+#   REMOTE=host  SSH host for remote-test, and for report to build there
+#                instead of here; REMOTE_DIR is the clone's folder on it
+#                (default: denoiser in the home folder)
 #
-# On Windows make needs the Unix tools of Git for Windows (sh, mkdir, rm) on the
-# PATH; it works from Git Bash and from PowerShell.
+# On Windows make needs the Unix tools of Git for Windows (sh, mkdir, rm, cp)
+# on the PATH; it works from Git Bash and from PowerShell.
 
-CXX      := g++
+# g++ unless CXX is given on the command line or in the environment.
+ifeq ($(origin CXX),default)
+  CXX := g++
+endif
 # No -march=native and no -ffast-math: results must be comparable between
 # machines (docs/log.md section 1.4).
 CXXFLAGS := -O2 -std=c++17 -Wall -Wextra -Iinclude
@@ -44,10 +53,11 @@ else
   LDFLAGS :=
 endif
 
-# Remote machine for "make remote-test": SSH host alias and the clone's folder
-# there. The alias is defined in ~/.ssh/config, outside the repository.
-REMOTE     := gpu
-REMOTE_DIR := denoiser
+# Optional second machine, only for "make remote-test" and "make report
+# REMOTE=host": an SSH host (e.g. an alias from ~/.ssh/config) and the folder of
+# the repository's clone there. Empty by default: nothing uses SSH.
+REMOTE     ?=
+REMOTE_DIR ?= denoiser
 
 # Library code: everything in src/ except the command-line entry point.
 LIB_SRC  := $(filter-out src/main.cpp,$(wildcard src/*.cpp))
@@ -60,7 +70,7 @@ TEST_OBJ := $(TEST_SRC:%.cpp=$(BUILD)/%.o)
 PROGRAM  := $(BUILD)/denoiser$(EXE)
 TESTS    := $(BUILD)/run_tests$(EXE)
 
-.PHONY: all test reference bruteforce clean remote-test report help
+.PHONY: all test reference bruteforce clean remote-test report check-tools help
 
 all: $(PROGRAM)
 
@@ -128,24 +138,47 @@ $(BRUTEFORCE): $(BUILD)/tests/reference/bruteforce_main.o $(LIB_OBJ)
 clean:
 	rm -rf build build-san
 
-# Sends the last commit (HEAD) to the remote clone as branch "remote-test",
+# Sends the last commit (HEAD) to the clone on REMOTE as branch "remote-test",
 # checks it out there and runs the tests. Uncommitted changes are not sent.
-# Nothing is pushed to GitHub.
+# Nothing is pushed to GitHub. REMOTE must be given, e.g.
+# "make remote-test REMOTE=myserver"; the clone must exist on it.
 remote-test:
-	git push --force $(REMOTE) HEAD:refs/heads/remote-test
+ifeq ($(REMOTE),)
+	@echo "make remote-test needs REMOTE=host (an SSH host with a clone in REMOTE_DIR)"; exit 1
+endif
+	git push --force $(REMOTE):$(REMOTE_DIR) HEAD:refs/heads/remote-test
 	ssh $(REMOTE) "cd $(REMOTE_DIR) && git checkout --quiet --force --detach remote-test && make test"
 
-# Builds a report with latexmk on the remote machine, where TeX Live is
-# installed (docs/log.md section 1.4). The working tree's latex/ folder is
-# sent (uncommitted changes included) into build/latex/ of the remote clone,
-# so the clone's own files are not touched, and the PDF comes back into
-# latex/.
+# Builds a report with latexmk. latexmk runs in latex/, writes its auxiliary
+# files to build/latex/ and the PDF is copied to latex/<name>.pdf. Needs a TeX
+# distribution with latexmk and Perl (TeX Live, or MiKTeX on Windows);
+# latex/latexmkrc adds the nomenclature step.
+#
+# With REMOTE=host the report is built on that machine instead: the working
+# tree's latex/ folder (uncommitted changes included) is sent into
+# build/latex/ of the clone there, so the clone's own files are not touched,
+# and the PDF comes back into latex/.
 REPORT := submittal
+LATEXMK := latexmk -pdf -interaction=nonstopmode -halt-on-error
 
 report:
+ifeq ($(REMOTE),)
+	@mkdir -p $(BUILD)/latex
+	cd latex && $(LATEXMK) -outdir=../$(BUILD)/latex $(REPORT).tex > ../$(BUILD)/latex/latexmk.out 2>&1 || (tail -40 ../$(BUILD)/latex/latexmk.out; exit 1)
+	cp $(BUILD)/latex/$(REPORT).pdf latex/$(REPORT).pdf
+	@echo "latex/$(REPORT).pdf"
+else
 	tar -cf - --exclude=latex/2024_report latex | ssh $(REMOTE) "rm -rf $(REMOTE_DIR)/build/latex && mkdir -p $(REMOTE_DIR)/build/latex && tar -xf - -C $(REMOTE_DIR)/build/latex"
-	ssh $(REMOTE) "cd $(REMOTE_DIR)/build/latex/latex && latexmk -pdf -interaction=nonstopmode -halt-on-error $(REPORT).tex > latexmk.out 2>&1 || (tail -40 latexmk.out; exit 1)"
+	ssh $(REMOTE) "cd $(REMOTE_DIR)/build/latex/latex && $(LATEXMK) $(REPORT).tex > latexmk.out 2>&1 || (tail -40 latexmk.out; exit 1)"
 	ssh $(REMOTE) "cat $(REMOTE_DIR)/build/latex/latex/$(REPORT).pdf" > latex/$(REPORT).pdf
+endif
+
+# Which of the tools the targets need are on the PATH. Only the compiler with
+# OpenMP and make are needed for the program and the tests.
+check-tools:
+	@printf '%-10s' "$(CXX):"; if echo 'int main(){}' | $(CXX) -x c++ -fopenmp - -o $(BUILD)-check-tools.tmp >/dev/null 2>&1; then echo "found, with OpenMP"; else echo "MISSING or without OpenMP (program, tests)"; fi; rm -f $(BUILD)-check-tools.tmp $(BUILD)-check-tools.tmp.exe
+	@for tool in python3 python latexmk perl; do printf '%-10s' "$$tool:"; if command -v $$tool >/dev/null 2>&1; then echo found; else echo "not found"; fi; done
+	@echo "python3 or python: the scripts in run/; latexmk and perl: make report"
 
 help:
-	@sed -n '2,17p' makefile
+	@sed -n '1,/^$$/p' makefile

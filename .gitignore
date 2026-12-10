@@ -80,6 +80,18 @@ __pycache__/
 
 # Report PDFs are built on demand with "make report", not tracked
 /latex/*.pdf
+# latexmk run by hand inside latex/ (make report writes these to build/latex/)
+/latex/*.aux
+/latex/*.bbl
+/latex/*.blg
+/latex/*.fdb_latexmk
+/latex/*.fls
+/latex/*.log
+/latex/*.nlo
+/latex/*.nls
+/latex/*.ilg
+/latex/*.out
+/latex/*.synctex.gz
 # Submittal: author details and the 2024 report stay local
 /latex/author.tex
 /latex/2024_report/

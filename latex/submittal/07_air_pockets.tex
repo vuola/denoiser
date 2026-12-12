@@ -10,15 +10,24 @@ and then testing whether each one looks like a bubble.
 \subsection{Finding dark regions}
 
 \paragraph{Seeds and extent.}
-A \emph{seed} is a place where the mean of a cube of $7\times7\times7$
-voxels (17.5\um) lies at least six times the noise of such a mean below
-the local epoxy level. The mean of 343 voxels has only 0.155 of the noise
-of one voxel (not $1/\sqrt{343}$, because neighbours share noise), so a
-seed is a cube that is about as dark as air near the bore hole and about
-halfway to air near the surface, far beyond what noise produces in epoxy. Around each seed, the voxels of its cube whose small neighbourhood
-($3\times3\times3$) is darker than the midpoint between epoxy and air are
-taken in, and the connected dark regions holding a seed are the
-\emph{candidates}.
+A \emph{seed} is a voxel at the centre of a cube of $7\times7\times7$
+voxels (17.5\um) whose mean lies at least six times the noise of such a
+mean below the local epoxy level. The mean of 343 voxels has only 0.155 of
+the noise of one voxel (not $1/\sqrt{343}$, because neighbours share
+noise), so a seed's cube is about as dark as air near the bore hole and
+about halfway to air near the surface, far beyond what noise produces in
+epoxy. Neighbouring voxels are usually seeds together, so a dark region
+holds a cluster of them. The region around the seeds is then outlined in
+three steps. Only voxels within the $7\times7\times7$ cube of some seed
+are considered, that is, at most three voxels from a seed in each
+direction. Of these, a voxel is kept if the mean of the $3\times3\times3$
+voxels around it is darker than the midpoint between the local epoxy and
+air levels; the seeds themselves are always kept. Kept voxels that touch
+by a face, an edge or a corner form one region, and each region that
+contains at least one seed is a \emph{candidate}; regions without a seed
+are dropped. Since neighbouring seeds' cubes overlap, a region can extend
+far beyond one cube: it follows the dark area for as long as seeds
+continue, and ends at most three voxels past the outermost seed.
 
 \paragraph{Candidates.}
 The analysed volume holds 3\,977 candidates, most of them small

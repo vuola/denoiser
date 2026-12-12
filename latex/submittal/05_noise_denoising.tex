@@ -33,11 +33,19 @@ covariance, so with $\rho_d$ the correlation of the noise at distance $d$,
 \end{equation}
 For noise that two voxels do not share, $\rho_d = 0$, and the standard
 deviation of the difference divided by $\sqrt2$ is $\sigma$ itself. The reconstruction,
-however, makes neighbouring voxels share part of their noise: $\rho_1 =
-0.45$ for direct neighbours, 0.09 two apart, 0.01 three apart, and
-$\rho_d \approx 0$ from four slices on. A comparison with direct neighbours
-would give $\sqrt{0.55}\,\sigma = 0.74\,\sigma$, about 25\,\% too little
-noise; hence four slices. The standard deviation is estimated robustly,
+however, makes neighbouring voxels share part of their noise. The
+correlations are measured, not assumed: read backwards, equation~(3) gives
+$\rho_d = 1 - (\hat\sigma_d/\hat\sigma)^2$, where $\hat\sigma_d$ is the
+estimate from voxels $d$ slices apart and $\hat\sigma$ the level it
+reaches from four slices on. In sample~3, $\rho_1 = 0.44$ for direct
+neighbours, 0.10 two apart and 0.02 three apart. The 2024 scans give 0.45,
+0.09 and 0.01, although their voxels are twice as large: the sharing comes
+from the reconstruction on the voxel grid, not from the sample. A
+comparison with direct neighbours would give $\sqrt{0.56}\,\sigma =
+0.75\,\sigma$, about 25\,\% too little noise; hence four slices. Four
+slices apart the material is not quite constant either: in sample~3 the
+estimate still rises by about 0.5\,\% per slice beyond four, as the fibres
+drift, so the measured $\sigma$ lies about 2\,\% above the noise alone. The standard deviation is estimated robustly,
 as $1.4826$ times the median absolute deviation of $\Delta_4$, which is
 exact for normal noise: on the scans the two estimates agree to within
 0.1\,\%, and the robust one ignores the few voxel pairs where the material

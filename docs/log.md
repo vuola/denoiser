@@ -32,6 +32,7 @@ in [README.md](../README.md).**
 | 21 | Decision point D: NLM or mean along z | Done, committed |
 | 22 | Step 4.5: search for air pockets | Done, committed |
 | 23 | Step 4.6: validation and the bubble test | Done, committed |
+| 24 | Noise correlation of `Sample3` against the 2024 scans | Done |
 
 ---
 
@@ -4443,3 +4444,90 @@ in the synthetic calibration (bore-hole air, a band of air outside the rod,
 the linear level between, the refusal when no outside air is in view), and
 the kept voxels of the pocket search (all voxels of the largest pocket,
 none of the smaller ones, the CSV).
+
+## 24. Noise correlation of `Sample3` against the 2024 scans
+
+Status: **done.**
+
+Why: the report gives the share of noise that voxels 1, 2 and 3 slices
+apart have in common. Those figures were measured on the 2024 scans
+(section 11.8); for `Sample3` only the neighbours had been measured
+(45 %, section 14.6). This chapter measures all distances on `Sample3` and
+repeats the 2024 scans with the same program, to see whether the two
+campaigns differ.
+
+### 24.1 Measurement
+
+`denoiser noise --lags 10` (20 slices per block, robust estimate from
+differences, working scale 0–255) on the second machine, program at commit
+1c476d8:
+
+| Scan | Block (`--roi X0 Y0 Z0 W H D`) |
+|---|---|
+| `Sample3` A | 1400 900 1000 400 400 300 (the block of section 14.6) |
+| `Sample3` B | 400 900 1500 300 300 300 |
+| `Sample3` C | 1000 300 400 300 300 300 |
+| `Sample1_18p15_5mu`, `Sample2_5mu` | 196 196 0 750 750 1000 (as in section 11.8) |
+
+The `Sample3` blocks lie in the rod, clear of the bore hole and its rim and
+of the surface band, at three heights.
+
+Estimate from z differences by distance:
+
+| Distance | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `Sample3` A | 2.590 | 3.294 | 3.439 | 3.502 | 3.518 | 3.539 | 3.557 | 3.582 | 3.604 | 3.620 |
+| `Sample3` B | 2.598 | 3.288 | 3.447 | 3.496 | 3.520 | 3.541 | 3.555 | 3.576 | 3.586 | 3.604 |
+| `Sample3` C | 2.563 | 3.257 | 3.402 | 3.455 | 3.467 | 3.484 | 3.512 | 3.533 | 3.553 | 3.571 |
+| `Sample1_18p15_5mu` | 12.134 | 15.615 | 16.281 | 16.370 | 16.402 | 16.407 | 16.437 | 16.431 | 16.456 | 16.470 |
+| `Sample2_5mu` | 10.161 | 13.076 | 13.612 | 13.690 | 13.714 | 13.745 | 13.743 | 13.747 | 13.783 | 13.794 |
+
+The 2024 values agree with section 11.8 to within 0.02.
+
+### 24.2 Correlation by distance
+
+From equation (3) of the report, the estimate at distance d is
+σ √(1 − ρ_d), so ρ_d = 1 − (σ̂_d / σ̂)². Two readings:
+
+- **Plain:** σ̂ is the estimate at distance 4.
+- **Corrected for the material:** beyond distance 4 the estimate squared
+  rises almost linearly with d, which is the material changing along the
+  fibres. A straight line fitted to σ̂_d² for d = 4–10 gives the noise
+  variance (its value at d = 0) and the material term b·d, which is
+  subtracted at every distance.
+
+| Scan | Plain ρ₁ / ρ₂ / ρ₃ | Corrected ρ₁ / ρ₂ / ρ₃ | Rise of σ̂ from d = 4 to 10 | Material share of σ̂₄² |
+|---|---|---|---|---|
+| `Sample3` A | 0.453 / 0.115 / 0.036 | 0.437 / 0.095 / 0.023 | 3.4 % | 4.7 % |
+| `Sample3` B | 0.448 / 0.115 / 0.028 | 0.437 / 0.102 / 0.021 | 3.1 % | 4.1 % |
+| `Sample3` C | 0.450 / 0.111 / 0.030 | 0.433 / 0.089 / 0.016 | 3.4 % | 4.8 % |
+| `Sample1_18p15_5mu` | 0.451 / 0.090 / 0.011 | 0.449 / 0.088 / 0.010 | 0.6 % | 0.8 % |
+| `Sample2_5mu` | 0.449 / 0.088 / 0.011 | 0.447 / 0.085 / 0.010 | 0.8 % | 0.9 % |
+
+### 24.3 Results
+
+1. **No major difference between the campaigns.** Corrected, `Sample3`
+   gives ρ ≈ 0.44, 0.10, 0.02; the 2024 scans 0.45, 0.09, 0.01. The noise is
+   shared over the same number of voxels although the voxels of `Sample3`
+   are half as large (2.5 against 5 µm), with other tube settings and no
+   beam filter: the sharing comes from the reconstruction on the voxel
+   grid, not from a physical blur.
+2. **In `Sample3` the material still adds to the estimate at distance 4.**
+   The estimate rises by about 0.5 % per slice beyond four (0.1 % in 2024):
+   at half the voxel size the drift of the fibres shows more. The material
+   is 4–5 % of the variance at distance 4, so the noise σ from differences
+   4 apart reads about 2 % high (about 900 counts instead of about 880).
+   This moves the noise unit for all levels alike; nothing downstream
+   changes.
+3. **Across the slices `Sample3` cannot show the correlation.** In 2024 the
+   x and y estimates level off at distance 3–4 like z. In `Sample3` they
+   keep rising up to distance 10 (5.41 to 6.96 along x in block A): the
+   fibres are 15 voxels wide and their edges dominate.
+
+### 24.4 In the report
+
+Chapter 5 now says that the correlations are measured, gives
+ρ_d = 1 − (σ̂_d/σ̂)², the `Sample3` values (0.44, 0.10, 0.02) next to those
+of 2024 (0.45, 0.09, 0.01), the neighbour comparison as √0.56 σ = 0.75 σ
+(about 25 % low), and that four slices apart the material still puts σ
+about 2 % high in `Sample3`.

@@ -13,7 +13,7 @@ limited number of photons. The noise can be measured from the scan itself
 by comparing each voxel with the voxel four slices further along the rod.
 The fibres run along the rod, so the material hardly changes over four
 slices (10\um), and the difference between the two voxels is noise; its
-spread, divided by $\sqrt2$, is the noise $\sigma$ of one voxel.
+standard deviation, divided by $\sqrt2$, is the noise $\sigma$ of one voxel.
 
 Write a voxel value as $v(z) = s(z) + n(z)$, the true attenuation $s$ plus
 noise $n$ with mean zero and variance $\sigma^2$. Two voxels $d$ slices
@@ -31,16 +31,17 @@ covariance, so with $\rho_d$ the correlation of the noise at distance $d$,
   \qquad
   \frac{\operatorname{std}\Delta_d}{\sqrt2} = \sigma\sqrt{1-\rho_d}.
 \end{equation}
-For noise that two voxels do not share, $\rho_d = 0$, and the spread of
-the difference divided by $\sqrt2$ is $\sigma$ itself. The reconstruction,
+For noise that two voxels do not share, $\rho_d = 0$, and the standard
+deviation of the difference divided by $\sqrt2$ is $\sigma$ itself. The reconstruction,
 however, makes neighbouring voxels share part of their noise: $\rho_1 =
 0.45$ for direct neighbours, 0.09 two apart, 0.01 three apart, and
 $\rho_d \approx 0$ from four slices on. A comparison with direct neighbours
 would give $\sqrt{0.55}\,\sigma = 0.74\,\sigma$, about 25\,\% too little
-noise; hence four slices. The spread is taken robustly, as $1.4826$ times
-the median absolute deviation of $\Delta_4$, which equals the standard
-deviation for normal noise and ignores the few voxel pairs where the
-material does change, such as at the edge of a fibre.
+noise; hence four slices. The standard deviation is estimated robustly,
+as $1.4826$ times the median absolute deviation of $\Delta_4$, which is
+exact for normal noise: on the scans the two estimates agree to within
+0.1\,\%, and the robust one ignores the few voxel pairs where the material
+does change, such as at the edge of a fibre.
 
 In sample~3 the noise is 820--930 grey-level counts per voxel in the rod.
 The grey level of epoxy lies only 870--1\,700 counts above that of air,

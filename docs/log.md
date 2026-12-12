@@ -4506,6 +4506,9 @@ From equation (3) of the report, the estimate at distance d is
 
 ### 24.3 Results
 
+*Items 1 and 2 are superseded by the measurement in the bore-hole air,
+section 24.5: the rise beyond distance 4 is mostly noise, not material.*
+
 1. **No major difference between the campaigns.** Corrected, `Sample3`
    gives ρ ≈ 0.44, 0.10, 0.02; the 2024 scans 0.45, 0.09, 0.01. The noise is
    shared over the same number of voxels although the voxels of `Sample3`
@@ -4531,3 +4534,102 @@ Chapter 5 now says that the correlations are measured, gives
 of 2024 (0.45, 0.09, 0.01), the neighbour comparison as √0.56 σ = 0.75 σ
 (about 25 % low), and that four slices apart the material still puts σ
 about 2 % high in `Sample3`.
+
+### 24.5 The noise in the bore-hole air
+
+Why: the report says the mean along z leaves 0.44 of the noise. With the
+correlations of section 24.2 (zero beyond distance 3) the variance of a
+mean of 17 voxels predicts only 0.35. The bore hole of `Sample3` holds air
+and no material below slice 1550, so there every difference is noise, and
+the noise of one voxel can be read independently of z: from the spread of
+a slice and from differences within a slice far enough apart.
+
+Three blocks of 220 × 220 × 300 voxels, centred on the bore-hole axis at
+their height (corners at most 160 voxels from the axis, inside the radius
+of 197), `denoiser noise --slices 40 --lags 20`, working scale:
+
+| Block (`--roi`) | Spread of a slice | x and y, distance 2–20 | z, distance 1 / 2 / 3 / 4 / 8 / 16 / 20 |
+|---|---|---|---|
+| 1018 1000 300 | 3.336 | 3.31–3.38 | 2.344 / 2.984 / 3.133 / 3.174 / 3.210 / 3.243 / 3.247 |
+| 1026 1003 700 | 3.234 | 3.20–3.26 | 2.256 / 2.882 / 3.027 / 3.075 / 3.112 / 3.148 / 3.157 |
+| 1034 1006 1100 | 3.331 | 3.30–3.35 | 2.331 / 2.974 / 3.117 / 3.159 / 3.199 / 3.237 / 3.263 |
+
+Within a slice the estimate is level from distance 2 on and equals the
+spread of the slice: that is the noise σ of one voxel. Along z the
+estimate is still 2–3 % below it at distance 20.
+
+Correlation along z, ρ_d = 1 − (σ̂_d/σ)² with σ the spread of the slice:
+
+| Block | ρ₁ | ρ₂ | ρ₃ | ρ₄ | ρ₈ | ρ₁₆ | σ̂₄ below σ |
+|---|---|---|---|---|---|---|---|
+| z 300 | 0.506 | 0.200 | 0.118 | 0.095 | 0.074 | 0.055 | 4.9 % |
+| z 700 | 0.513 | 0.206 | 0.124 | 0.096 | 0.074 | 0.052 | 4.9 % |
+| z 1100 | 0.510 | 0.203 | 0.124 | 0.101 | 0.078 | 0.056 | 5.2 % |
+
+Within a slice: ρ₁ = 0.38, ρ₂ ≈ 0, ρ₃ slightly negative (−0.02).
+
+### 24.6 The noise left by the mean along z
+
+The same three blocks filtered with `denoiser run --method zmean --radius
+8`, then `denoiser noise --slices 40 --lags 8` on the result. The filter
+averages only along z, so within a slice the filtered noise is read as
+before (level of x and y from distance 2, spread of a slice):
+
+| Block | σ raw | σ filtered | Ratio |
+|---|---|---|---|
+| z 300 | 3.336 | 1.462 | 0.438 |
+| z 700 | 3.234 | 1.417 | 0.438 |
+| z 1100 | 3.331 | 1.462 | 0.439 |
+
+The variance of the mean of N = 17 voxels with correlation ρ_k at
+distance k is
+
+    Var M = (σ²/N) · [1 + 2 Σ_{k=1}^{N−1} (1 − k/N) ρ_k],
+
+because the column holds N − k pairs at distance k. With the measured
+ρ₁ … ρ₁₆ of section 24.5 this predicts 0.442, 0.445 and 0.445; with
+ρ₁ … ρ₃ only (the tail left out) 0.383–0.386. The measured 0.438–0.439
+agree with the full sum. Independent noise would give 1/√17 = 0.24.
+
+The filtered scans were written into `build/` on the second machine and
+deleted after the measurement.
+
+### 24.7 Results, replacing items 1 and 2 of section 24.3
+
+1. **The 0.44 of the report is right and now explained**: it is the
+   variance of a mean of correlated values, summed over all 16 distances
+   within the column. The weak tail (0.05–0.10 from distance 4 to 16)
+   counts because there are many such pairs.
+2. **Along z the noise of `Sample3` is correlated far beyond four
+   slices**: ρ ≈ 0.51, 0.20, 0.12 at distances 1–3, then a slow tail from
+   about 0.10 at 4 to 0.05 at 16–20. Within a slice it is short (0.38 at
+   distance 1, none from 2). A tail that changes so slowly with z points to
+   patterns that repeat from slice to slice, such as rings of the
+   reconstruction, rather than to the blur of the voxel grid.
+3. **σ from differences 4 apart reads about 5 % low** (0.95 σ), not 2 %
+   high as section 24.3 concluded: the rise beyond distance 4 in the rod
+   is mostly this noise tail. In the air it is 1.4–1.6 % from distance 4
+   to 10, in the rod 3.1–3.4 %, so material accounts for about half of the
+   rise in the rod at most. The noise of 820–930 counts in the report is
+   this 4-apart value; the noise of one voxel is about 860–980 counts.
+   Every threshold of the analysis is set in units of the same estimate
+   and measured against the same scan, so no result of steps 4.3–4.6
+   changes.
+4. **The 2024 scans cannot be compared on this point yet.** Their regions
+   hold material, so their z tail and the 2024 in-slice level cannot be
+   separated from material contrast. Their z estimate is level from
+   distance 4 (0.6–0.8 % rise to 10), which suggests a weaker tail, but
+   their in-slice estimates level about 9 % above the z level (17.85
+   against 16.37 for sample 1), which could be a tail that is constant
+   along z or the fibres within the slice.
+
+### 24.8 In the report, replacing section 24.4
+
+Chapter 5 now gives the correlations measured in the bore-hole air (0.51,
+0.20, 0.12, then a tail from about 0.10 at four slices to 0.05 at twenty;
+within a slice 0.38 and none from two voxels), the neighbour comparison as
+0.70 σ (30 % low), the 4-apart estimate as about 5 % low and why that
+cancels, the noise of 820–930 counts as the 4-apart value, and the
+variance of the mean along z (equation of section 24.6) with 0.44 from the
+shares and 0.438 measured. The comparison with 2024 is dropped
+(section 24.7, item 4). The equations now carry labels.

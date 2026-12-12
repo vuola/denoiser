@@ -19,6 +19,7 @@ Write a voxel value as $v(z) = s(z) + n(z)$, the true attenuation $s$ plus
 noise $n$ with mean zero and variance $\sigma^2$. Two voxels $d$ slices
 apart differ by
 \begin{equation}
+  \label{eq:diff}
   \Delta_d = v(z+d) - v(z)
            = \underbrace{s(z+d) - s(z)}_{\approx\,0}
            + n(z+d) - n(z).
@@ -27,31 +28,36 @@ The first term is near zero because the fibres run along $z$. The variance
 of a difference is the sum of the two variances minus twice their
 covariance, so with $\rho_d$ the correlation of the noise at distance $d$,
 \begin{equation}
+  \label{eq:vardiff}
   \operatorname{Var}\Delta_d = 2\sigma^2\,(1-\rho_d),
   \qquad
   \frac{\operatorname{std}\Delta_d}{\sqrt2} = \sigma\sqrt{1-\rho_d}.
 \end{equation}
 For noise that two voxels do not share, $\rho_d = 0$, and the standard
-deviation of the difference divided by $\sqrt2$ is $\sigma$ itself. The reconstruction,
-however, makes neighbouring voxels share part of their noise. The
-correlations are measured, not assumed: read backwards, equation~(3) gives
-$\rho_d = 1 - (\hat\sigma_d/\hat\sigma)^2$, where $\hat\sigma_d$ is the
-estimate from voxels $d$ slices apart and $\hat\sigma$ the level it
-reaches from four slices on. In sample~3, $\rho_1 = 0.44$ for direct
-neighbours, 0.10 two apart and 0.02 three apart. The 2024 scans give 0.45,
-0.09 and 0.01, although their voxels are twice as large: the sharing comes
-from the reconstruction on the voxel grid, not from the sample. A
-comparison with direct neighbours would give $\sqrt{0.56}\,\sigma =
-0.75\,\sigma$, about 25\,\% too little noise; hence four slices. Four
-slices apart the material is not quite constant either: in sample~3 the
-estimate still rises by about 0.5\,\% per slice beyond four, as the fibres
-drift, so the measured $\sigma$ lies about 2\,\% above the noise alone. The standard deviation is estimated robustly,
+deviation of the difference divided by $\sqrt2$ is $\sigma$ itself. The
+reconstruction, however, makes voxels share part of their noise, and the
+share is measured, not assumed. The bore hole of sample~3 holds only air,
+so there $\sigma$ can be read on its own, as the spread of the values in a
+slice, and equation~\eqref{eq:vardiff} read backwards,
+$\rho_d = 1 - (\hat\sigma_d/\sigma)^2$ with $\hat\sigma_d$ the estimate
+from voxels $d$ slices apart, gives the share along $z$: $\rho_1 \approx
+0.51$ for direct neighbours, 0.20 two apart, 0.12 three apart, and then a
+weak tail, from about 0.10 four apart to 0.05 twenty apart. Within a slice
+the share is short: 0.38 for neighbours and none from two voxels on. A
+comparison with direct neighbours along $z$ would see $\sqrt{0.49}\,\sigma
+= 0.70\,\sigma$, 30\,\% too little noise. Four slices apart the share has
+fallen to about 0.10, and the estimate reads about 5\,\% low
+($\sqrt{0.90} = 0.95$). This small offset is accepted: every threshold in
+this work is set in units of the same estimate, measured on the same scan,
+so it cancels. The standard deviation is estimated robustly,
 as $1.4826$ times the median absolute deviation of $\Delta_4$, which is
 exact for normal noise: on the scans the two estimates agree to within
 0.1\,\%, and the robust one ignores the few voxel pairs where the material
 does change, such as at the edge of a fibre.
 
-In sample~3 the noise is 820--930 grey-level counts per voxel in the rod.
+In sample~3 the noise is 820--930 grey-level counts per voxel in the rod
+(from differences four slices apart; the noise of one voxel is about
+5\,\% more).
 The grey level of epoxy lies only 870--1\,700 counts above that of air,
 that is 1--2 noise units (Section~\ref{sec:materials}). \textbf{A single
 voxel cannot tell epoxy from air}: this is why the histograms of 2024 could
@@ -66,8 +72,20 @@ edges of the fibres stay sharp (Figure~\ref{fig:zmean}). Over such a
 column the fibres move sideways by 0.44 voxels (median; 1.3 at most),
 measured by matching patches between slices; that is less than the blur of
 the scan itself, which spreads a sharp edge over at least one voxel to
-each side (estimated from the noise that neighbouring voxels share). The mean leaves 0.44 of the noise, not
-$1/\sqrt{17} = 0.24$, because neighbouring voxels share noise. Afterwards
+each side (estimated from the noise that neighbouring voxels share).
+
+The mean leaves 0.44 of the noise, not $1/\sqrt{17} = 0.24$, because the
+voxels of the column share noise. A column of $N$ voxels holds $N-k$ pairs
+$k$ slices apart, so the variance of its mean $M$ is
+\begin{equation}
+  \label{eq:varmean}
+  \operatorname{Var}M = \frac{\sigma^2}{N}
+    \Bigl[1 + 2\sum_{k=1}^{N-1}\Bigl(1-\frac{k}{N}\Bigr)\rho_k\Bigr].
+\end{equation}
+With $N = 17$ and the shares measured in the bore hole this gives 0.44 of
+$\sigma$, and the filtered air of the bore hole shows the same, 0.438.
+The weak tail counts because there are many such pairs: without the
+shares beyond three slices the formula would give 0.38. Afterwards
 glass and epoxy lie about 10 noise units apart, and noise puts a voxel on
 the wrong side of their midpoint about once in a million; epoxy and air lie 2.3--4.5 units apart, enough to measure the grey
 level of a region, but still not enough to decide single voxels. The whole

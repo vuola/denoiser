@@ -18,7 +18,7 @@ noise), so a seed's cube is about as dark as air near the bore hole and
 about halfway to air near the surface, far beyond what noise produces in
 epoxy. Neighbouring voxels are usually seeds together, so a dark region
 holds a cluster of them. The region around the seeds is then outlined in
-three steps. Only voxels within the $7\times7\times7$ cube of some seed
+three steps (Figure~\ref{fig:seeds}). Only voxels within the $7\times7\times7$ cube of some seed
 are considered, that is, at most three voxels from a seed in each
 direction. Of these, a voxel is kept if the mean of the $3\times3\times3$
 voxels around it is darker than the midpoint between the local epoxy and
@@ -28,6 +28,38 @@ contains at least one seed is a \emph{candidate}; regions without a seed
 are dropped. Since neighbouring seeds' cubes overlap, a region can extend
 far beyond one cube: it follows the dark area for as long as seeds
 continue, and ends at most three voxels past the outermost seed.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[lbl/.style={font=\small, text width=0.26\linewidth, execute at begin node={\hyphenpenalty=10000\relax}},
+                    arr/.style={-{Stealth[length=2mm]}, thin}]
+\node[anchor=south west, inner sep=0] (img) at (0,0)
+  {\includegraphics[width=0.38\linewidth]{figures/seeds_extent.png}};
+\begin{scope}[x={(img.south east)}, y={(img.north west)}]
+  \node[lbl, anchor=east, align=right] (c7) at (-0.06, 0.92)
+    {$7{\times}7{\times}7$ cube of the seed: the voxels within its reach};
+  \node[lbl, anchor=east, align=right] (sd) at (-0.06, 0.55)
+    {seed: the centre voxel of a dark $7{\times}7{\times}7$ cube};
+  \node[lbl, anchor=east, align=right] (rg) at (-0.06, 0.20)
+    {candidate (outline): kept voxels connected to the seed};
+  \node[lbl, anchor=west, align=left] (c3) at (1.06, 0.85)
+    {$3{\times}3{\times}3$ neighbourhood of a voxel};
+  \node[lbl, anchor=west, align=left] (tv) at (1.06, 0.40)
+    {the voxel is kept if the mean of its neighbourhood lies below
+     the epoxy--air midpoint};
+  \draw[arr] (c7.east) -- (0.03, 0.70);
+  \draw[arr] (sd.east) -- (0.44, 0.52);
+  \draw[arr] (rg.east) -- (0.32, 0.36);
+  \draw[arr] (c3.west) -- (0.91, 0.68);
+  \draw[arr] (tv.west) -- (0.74, 0.47);
+\end{scope}
+\end{tikzpicture}
+\caption{Seeds and extent, schematic, with one seed. Each cube is one
+voxel. A region with several seeds is the union of such pictures: the
+cubes of neighbouring seeds overlap, and the candidate can grow beyond
+one cube.}
+\label{fig:seeds}
+\end{figure}
 
 \paragraph{Candidates.}
 The analysed volume holds 3\,977 candidates, most of them small

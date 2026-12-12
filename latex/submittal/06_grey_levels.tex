@@ -19,9 +19,25 @@ The grey level of a material is not the same everywhere in the scan.
 From the bore hole to the surface, epoxy brightens from about 15\,100 to
 15\,550 counts and glass from 19\,000 to 19\,750, while air darkens
 (Figure~\ref{fig:levels}); around the rod the levels drift by up to 700
-counts. Such drifts are common in CT, where the beam's spectrum hardens
-on its way through the sample. One fixed threshold for the whole scan
-would therefore label too much or too little as air near the surface.
+counts.
+
+The rise of epoxy and glass towards the surface has the pattern of
+\emph{beam hardening}, a well-known artefact of CT
+\cite{brooks_beam_1976,withers_x-ray_2021}. The X-ray tube emits a spectrum
+of photon energies, and the material absorbs the low-energy (soft)
+photons more readily than the high-energy (hard) ones. On its way through
+the rod the beam therefore loses its soft part, and its mean energy rises:
+it hardens. A hardened beam is attenuated less per unit length, while the
+reconstruction assumes one attenuation coefficient per material
+(equation~\eqref{eq:beer}). Material near the axis, which every ray
+reaches only after a long path, therefore reads lower than the same
+material near the surface, an effect called cupping
+\cite{brooks_beam_1976}. A filter in the beam, which removes the soft
+photons before the sample, reduces it \cite{brooks_beam_1976}; sample~3
+was scanned without one (Table~\ref{tab:scans}). Beam hardening does not
+explain the drift around the rod, whose cause was not determined. Either
+way, one fixed threshold for the whole scan would label too much or too
+little as air near the surface.
 
 The levels are measured instead in 881 small cells
 (Figure~\ref{fig:cells}): 125 slices long, 100 voxels (0.25\,mm) wide in

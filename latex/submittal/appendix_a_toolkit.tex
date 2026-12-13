@@ -33,8 +33,8 @@ Analysed volume & \code{run/outlines.py} & rod and bore-hole axes, region file \
 Grey levels & \code{denoiser calibrate --sectors 8} & levels and noise per cell \\
 Labels & \code{denoiser classify} & label volume, shares per cell \\
 Candidates & \code{denoiser pockets} on the raw scan & candidate list, volume limits \\
-Pasted bubbles & \code{run/paste\_bubbles.py}, then \code{pockets} on the copy & copy of the scan, bubble list \\
-Bubble test & \code{run/bubble\_test.py} & roundness, darkness, detection \\
+Pasted bubbles & \code{run/paste\_in\_gaps.py}, \code{run/paste\_in\_resin.py}, then \code{pockets} on the copies & copies of the scan, bubble lists, roundness, darkness, detection \\
+Bubble test & \code{run/bubble\_test.py} & roundness, darkness of the candidates \\
 Figures & \code{run/figures.py}, \code{run/level\_profile.py}, \code{run/bubble\_figures.py} & slice images, chart data \\
 \bottomrule
 \end{tabular}

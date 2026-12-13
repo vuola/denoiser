@@ -4836,3 +4836,79 @@ steps brighter.
 | `run/candidate_views.py` | Three-panel views of candidates (`c<id>`), pasted bubbles (`p<id>`) and bubbles in resin gaps (`g<id>`); one sheet of all |
 | `run/paste_in_gaps.py` | `paste`: balls in resin gaps, `run/bubbles/gap_bubbles.csv` and the copy in `data/pasted/Sample3_gaps/`; `measure`: `run/bubbles/gap_bubble_test.csv`; `profile`: the dip along z, `run/bubbles/gap_profile.csv` |
 | `run/bubbles/gap_pockets.csv` (+ record, summary) | Search on the copy (`denoiser pockets`, as for the scan) |
+
+## 27. All pasted bubbles in resin
+
+The first pasting (step 4.6, `run/paste_bubbles.py`) placed its bubbles at
+random, so most of them overlap fibres. For a small bubble or a thin void
+this cannot happen, and the pasted tube of Figure 14 cut visibly across
+fibres. The gap test (chapter 26) pasted balls of 25–50 µm into resin
+gaps. This chapter pastes the other shapes into resin too, so that the
+first pasting can be dropped from the report.
+
+### 27.1 Method
+
+`run/paste_in_resin.py` pastes 16 of each of: balls 10, 15, 20 µm (width
+4, 6, 8 voxels); ellipsoids three times as long along z as wide, 15, 20,
+30, 40 µm wide; tubes along z, 10, 15, 20, 30 µm wide and 64 slices
+(0.16 mm) long. A site is a resin gap as in chapter 26 (every voxel within
+4 voxels of the centre below the epoxy–glass midpoint in the mean along z),
+here required at the same (x, y) every eighth slice from end to end of the
+shape: for a tube a straight resin channel of 64 slices. Sites were easy
+to find (tubes of 30 µm: 5–33 tries each). Seed 2713, 176 bubbles, copy
+in `data/pasted/Sample3_resin/` on the second machine; search as for the
+scan (4 108 pockets, 98 s); measured with `bubble_test.measure`.
+
+### 27.2 Results, against the first pasting (over fibres)
+
+| Shape, width | found, resin | found, fibres | roundness median, resin / fibres | darkness median (≥ 20 readings), resin / fibres |
+|---|---|---|---|---|
+| ball 10 µm | 1/16 | 0/8 | 0.83 / – | – |
+| ball 15 µm | 0/16 | 0/8 | – | – |
+| ball 20 µm | 10/16 | 0/8 | 0.85 / – | – |
+| ellipsoid 15 µm | 6/16 | 0/8 | 0.83 / – | – |
+| ellipsoid 20 µm | 16/16 | 7/8 | 0.85 / 0.89 | (under 20 readings) |
+| ellipsoid 30 µm | 16/16 | 8/8 | 0.87 / 0.87 | 87 % / 50 % |
+| ellipsoid 40 µm | 16/16 | 8/8 | 0.90 / 0.91 | 81 % / 63 % |
+| tube 10 µm | 1/16 | 0/8 | 0.81 / – | – |
+| tube 15 µm | 12/16 | 1/8 | 0.85 / 0.79 | 96 % (4 tubes) / 107 % (1) |
+| tube 20 µm | 16/16 | 6/8 | 0.84 / 0.89 | 103 % / 93 % |
+| tube 30 µm | 16/16 | 8/8 | 0.86 / 0.90 | 96 % / 94 % |
+
+- **Found more often in resin.** Against resin the bubble's edge is not
+  lifted by bright glass, so more of it falls below the midpoint: balls of
+  20 µm 10 of 16 (none over fibres), tubes of 15 µm 12 of 16 (1 of 8).
+- **Darker in resin.** Near the ends of a shape the reading's 17 slices
+  reach past it; over fibres they take in glass (below 0 % on the scale),
+  in resin about 0 %. Ellipsoids gain about 20–35 points, tubes 2–10.
+- **Slightly less round in resin** (up to 0.05): the found region merges
+  with the resin pool around it and takes its outline.
+- Pasted bubbles found in rounds 26 and 27 together: 174, roundness 0.80–
+  0.91 for nine in ten (median 0.86), against 0.77–0.95 (0.90) over
+  fibres. The bubble corner of Figure 13 now starts at roundness 0.80 and
+  darkness 82 % (lowest 5 % of the resin tubes); it holds the same three
+  candidates as before (11, 26, 424).
+
+### 27.3 What changes in the report
+
+- The first pasting is no longer used. Figures 11–13 and the darkness
+  scale take the pasted bubbles from `gap_bubble_test.csv` and
+  `resin_bubble_test.csv` (`run/bubble_figures.py`); the 80 µm ball row of
+  the darkness scale is gone (no ball of 50 µm or less has 20 readings).
+- Figure 14's pasted tube is bubble 160 of `resin_bubbles.csv`, 20 µm wide,
+  in a resin channel (`run/figures.py`, `pasted_tube`, from the copy and its
+  mean along z, `data/pasted/Sample3_resin_zmean_r8/`).
+- Detection: bubbles reliably from 25 µm (was 25–30), voids along the
+  fibres from 20 µm (was 20–30). Candidates 11 and 26 (about 10 µm) stay at
+  the edge: tubes of 10 µm are found 1 time in 16.
+- The answer (no bubble of 40 µm or more; 25–40 µm in a resin gap not
+  distinguishable) is unchanged: it rested on the gap test.
+
+### 27.4 Files
+
+| File | Purpose |
+|---|---|
+| `run/paste_in_resin.py` | `paste`: small balls, ellipsoids and tubes in resin, `run/bubbles/resin_bubbles.csv` and the copy in `data/pasted/Sample3_resin/`; `measure`: `run/bubbles/resin_bubble_test.csv` |
+| `run/bubbles/resin_pockets.csv` (+ record, summary) | Search on the copy (`denoiser pockets`, as for the scan) |
+| `run/bubble_figures.py` | Figure data now from the resin pastings |
+| `run/figures.py` | `pasted_tube` from the resin copy |

@@ -148,12 +148,14 @@ known. Plain resin and air need no preparation: the 20-slice check was run
 on 3\,000 straight tubes placed at random in resin, away from any
 candidate, and on tubes placed in the air of the bore hole. Bubbles had to
 be made. To see what a real bubble looks like to the search and to both measures,
-136 artificial bubbles were cut out of the bore-hole air, set to the local
-air level, and pasted at random places into a copy of the scan, with its
-real noise and fibres: balls 10--80\um\ across, ellipsoids three times as
-long as wide (15--40\um\ wide), and straight tubes along the fibres,
-10--30\um\ wide and 0.16\,mm long, eight of each. The copy was searched
-and tested exactly like the scan.
+240 artificial bubbles were cut out of the bore-hole air, set to the local
+air level, and pasted into copies of the scan, with their real noise and
+fibres: balls 10--50\um\ across, ellipsoids three times as long as wide
+(15--40\um\ wide), and straight tubes along the fibres, 10--30\um\ wide and
+0.16\,mm long, sixteen of each size. A bubble can only be where the fibres
+are not, so each was centred in resin: in a gap between fibres, and for
+the long shapes in a resin channel that stays open over their whole
+length. The copies were searched and tested exactly like the scan.
 
 \begin{figure}[htbp]
 \centering
@@ -170,18 +172,19 @@ and tested exactly like the scan.
 \end{axis}
 \end{tikzpicture}
 \caption{Roundness of the 18 candidates of 2\,000 voxels or more (median
-0.73) and of the 85 pasted bubbles found (median 0.90).}
+0.73) and of the 174 pasted bubbles found (median 0.86).}
 \label{fig:roundness}
 \end{figure}
 
 \paragraph{Results.}
 The large candidates are less round than the pasted bubbles
-(Figure~\ref{fig:roundness}): 0.53--0.81 against 0.77--0.95.
+(Figure~\ref{fig:roundness}): 0.53--0.81 against 0.80--0.91 for nine
+in ten of the pasted bubbles.
 Figure~\ref{fig:darkness} puts all darkness readings on one scale. Random
-resin reads a median of $-4$\,\%, the pasted tubes 94\,\%, close to air as
-they should; the pasted ellipsoids read about 60\,\% and the balls of
-80\um\ about 55\,\%, less because they narrow towards their ends. The balls
-of 60\um\ are too short for 20 readings and read only about 15\,\%. The 41
+resin reads a median of $-4$\,\%, the pasted tubes 99\,\%, close to air as
+they should; the pasted ellipsoids read about 85\,\%, less because they
+narrow towards their ends. The pasted balls, 50\um\ or less, are too
+short for 20 readings. The 41
 candidates long enough for the check read a median of only 18\,\%, a
 little above random resin. Part of that difference comes from the search,
 which kept the candidates for being dark, while the random tubes were
@@ -192,22 +195,22 @@ comparison.
 \centering
 \begin{tikzpicture}
 \begin{axis}[
-  width=0.78\textwidth, height=5.2cm,
-  xmin=-100, xmax=150, ymin=0.4, ymax=6.6, clip=false,
+  width=0.78\textwidth, height=4.6cm,
+  xmin=-100, xmax=150, ymin=0.4, ymax=5.6, clip=false,
   xtick={-100,-50,0,50,100,150},
-  ytick={1,2,3,4,5,6}, y dir=reverse,
-  yticklabels={{bore-hole air (1\,018)}, {pasted tubes (14)},
-    {pasted ellipsoids (15)}, {pasted balls, 80\um\ (8)},
-    {\textbf{candidates (41)}}, {resin, random tubes (3\,000)}},
+  ytick={1,2,3,4,5}, y dir=reverse,
+  yticklabels={{bore-hole air (1\,018)}, {pasted tubes (34)},
+    {pasted ellipsoids (32)}, {\textbf{candidates (41)}},
+    {resin, random tubes (3\,000)}},
   xlabel={darkness (\%)}, tick label style={font=\small}, label style={font=\small}]
-\draw[gray, dashed] (axis cs:0,0.4) -- (axis cs:0,6.6);
-\draw[gray, dashed] (axis cs:100,0.4) -- (axis cs:100,6.6);
-\draw[gray, dotted, thick] (axis cs:75,0.4) -- (axis cs:75,6.6);
+\draw[gray, dashed] (axis cs:0,0.4) -- (axis cs:0,5.6);
+\draw[gray, dashed] (axis cs:100,0.4) -- (axis cs:100,5.6);
+\draw[gray, dotted, thick] (axis cs:75,0.4) -- (axis cs:75,5.6);
 \node[font=\scriptsize, gray, anchor=south] at (axis cs:0,0.4) {epoxy};
 \node[font=\scriptsize, gray, anchor=south] at (axis cs:75,0.4) {75\,\%};
 \node[font=\scriptsize, gray, anchor=south] at (axis cs:100,0.4) {air};
 \pgfplotstableread{figures/darkness_bands.dat}\bands
-\foreach \r in {0,5} {
+\foreach \r in {0,4} {
   \pgfplotstablegetelem{\r}{low}\of\bands \let\lo\pgfplotsretval
   \pgfplotstablegetelem{\r}{high}\of\bands \let\hi\pgfplotsretval
   \pgfplotstablegetelem{\r}{row}\of\bands \let\y\pgfplotsretval
@@ -235,9 +238,9 @@ for the whole bore hole.}
 These 41 candidates are 30 to
 160 slices long and only 5 to 11 voxels wide, three to nineteen times
 longer than wide, running along the fibres like the tubes, so they would read like the tubes if they held air: they are
-resin, perhaps of somewhat lower density. A round bubble of 60\um\ would also read
-little, but it spans only 24 slices and is too short for the check; for
-round shapes the roundness decides. Five candidates read more than 75\,\%. Two of them,
+resin, perhaps of somewhat lower density. A round bubble of 50\um\ spans
+only about 22 slices and is too short for the check; for round shapes the
+roundness decides. Five candidates read more than 75\,\%. Two of them,
 candidates 11 and 26, lie well inside the rod: in each, the darkest spot
 stays in the same place over about 60 slices (0.15\,mm), reads at the air
 level and is still as dark 20 slices away (98\,\% and 102\,\%), and their
@@ -278,7 +281,7 @@ remain unresolved. Appendix~\ref{app:candidates} lists the candidates.
   visualization depends on={\thisrow{anchor} \as \labelanchor},
   every node near coord/.style={font=\scriptsize, color=black, anchor=\labelanchor, inner sep=1.5pt}]
   table[x=roundness, y=darkness, meta=label, discard if not={class}{small}] {figures/bubble_scatter.dat};
-\legend{pasted tube, pasted ellipsoid, {candidate, $\geq$\,2\,000 voxels}, {candidate, 500--1\,999}}
+\legend{pasted tube, {pasted ball or ellipsoid}, {candidate, $\geq$\,2\,000 voxels}, {candidate, 500--1\,999}}
 \end{axis}
 \end{tikzpicture}
 \caption{Darkness by the 20-slice check against roundness, for the
@@ -294,7 +297,7 @@ their number. Ellipsoids read less, because they taper towards their ends.}
 \newcommand{\voidrow}[2]{\begin{minipage}{0.62\textwidth}\includegraphics[width=\linewidth]{figures/#1}\end{minipage}\hspace{3mm}\begin{minipage}{0.25\textwidth}\small #2\end{minipage}\\[1.5mm]}
 \voidrow{void_candidate_11.png}{Candidate 11}
 \voidrow{void_candidate_26.png}{Candidate 26}
-\voidrow{pasted_tube.png}{A pasted tube, 20\um\ wide}
+\voidrow{pasted_tube.png}{A tube 20\um\ wide, pasted into a resin channel}
 \caption{The two likely voids and, for comparison, a pasted tube. Each row:
 a slice, $100\times100$ voxels (0.25\,mm), raw and filtered, and a section
 along the rod over 100 slices, filtered. The voids are the narrow dark
@@ -304,11 +307,12 @@ twice as wide and so blacker.}
 \end{figure}
 
 \paragraph{What the search can find.}
-Of the pasted bubbles, the search found balls of 25\um\ 7 times out of 8
-and every ball of 30\um\ or more, but none of 20\um\ or less; ellipsoids
-20\um\ wide 7 of 8; tubes along the fibres 30\um\ wide 8 of 8, 20\um\ 6 of
-8, 15\um\ 1 of 8 and 10\um\ none. So bubbles are found reliably from about
-25--30\um\ across and voids along the fibres from about 20--30\um\ wide.
+Of the pasted bubbles, the search found every ball of 25\um\ or more,
+10 of the 16 balls of 20\um, one of 10\um\ and none of 15\um; every
+ellipsoid 20\um\ wide or more and 6 of 16 of 15\um; every tube along the
+fibres 20\um\ wide or more, 12 of 16 of 15\um\ and one of 10\um. So
+bubbles are found reliably from 25\um\ across and voids along the fibres
+from 20\um\ wide.
 Voids as narrow as candidates 11 and 26 are at the edge of what the search
 can see, and others like them may be missed.
 
@@ -317,15 +321,12 @@ Found is not the same as recognised. The search shrinks a bubble to the
 voxels darker than the midpoint, so a ball of 30\um\ comes out as about
 700 voxels and one of 40\um\ as about 1\,700: they fall among the 715
 small candidates of 500--1\,999 voxels, most of them too short for the
-darkness check. The pasted bubbles above lay mostly over fibres and stood
-out against the bright glass. A real bubble is more likely to sit in
-resin, and a gap where a fibre is missing (the fibres are 35--40\um\
-across) is about the size of a 30\um\ bubble. A second test therefore
-pasted 64 balls of 25, 30, 40 and 50\um, sixteen of each, into such resin
-gaps, searched the copy in the same way, and compared the balls with the
-real candidates of the same size: by roundness, by the share of their
+darkness check. A gap where a fibre is missing (the fibres are
+35--40\um\ across) is about the size of a 30\um\ bubble, so the 64 pasted
+balls of 25, 30, 40 and 50\um\ were compared with the real candidates of
+the same size: by roundness, by the share of their
 voxels that are seeds, and by how far their mean lies below epoxy in units
-of its noise. Both groups now sit in resin and were picked by the same
+of its noise. Both groups sit in resin and were picked by the same
 search, so the comparison is fair.
 
 The search found all 64 balls. From 40\um\ on they stand apart: limits
@@ -335,7 +336,7 @@ of that size, and no real candidate lies within the range of the balls of
 keep 4 real candidates, and in the pictures some balls show a black core
 while others look like a resin pool (Figure~\ref{fig:gaps}). Air against
 resin is one step from epoxy to air, as large as the noise of a single
-voxel; over a fibre the same ball lies four steps below the glass. The 31
+voxel; over a fibre the same ball would lie four steps below the glass. The 31
 most bubble-like small candidates, viewed one by one, are all grey resin
 pockets that run on along the fibres; but a bubble of 25--40\um\ sitting
 in such a gap could not be told apart from them.

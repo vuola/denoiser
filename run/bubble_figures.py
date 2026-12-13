@@ -4,7 +4,9 @@ Writes into latex/figures/:
 
     bubble_roundness.dat   roundness of the candidates of 2 000 voxels or
                            more (row 1, group candidate) and of the pasted
-                           bubbles found (row 0, group pasted), one dot
+                           bubbles found (row 0, group pasted; all pasted
+                           bubbles here are those pasted into resin, see
+                           below), one dot
                            each, with a small vertical offset where dots
                            would overlap; the chart colours by group, not
                            by height
@@ -21,8 +23,7 @@ Writes into latex/figures/:
     bubble_corner.dat      the corner where the pasted tubes lie: from the
                            lowest 5 % of their roundness and darkness up
     darkness_dots.dat      darkness (%) of every candidate and every pasted
-                           tube, ellipsoid and 80 um ball with 20 readings
-                           or more, one dot each; row: the line of the
+                           tube and ellipsoid with 20 readings or more, one dot each; row: the line of the
                            darkness scale (SCALE_ROWS); group: candidate
                            or pasted
     darkness_bands.dat     per line of the darkness scale: 5 %, median and
@@ -31,9 +32,12 @@ Writes into latex/figures/:
                            (straight tubes at random, not selected by the
                            search), bore air only below slice AIR_Z_MAX
 
-Reads run/bubbles/bubble_test.csv (run/bubble_test.py),
-run/bubbles/pasted_bubbles.csv and run/bubbles/null_check.csv
-(run/null_check.py). The charts themselves are drawn in
+Reads the candidates from run/bubbles/bubble_test.csv (run/bubble_test.py),
+the pasted bubbles from run/bubbles/gap_bubble_test.csv (balls of 25-50 um
+in resin gaps, run/paste_in_gaps.py) and run/bubbles/resin_bubble_test.csv
+(small balls, ellipsoids and tubes in resin, run/paste_in_resin.py), and
+the null test from run/bubbles/null_check.csv (run/null_check.py). The
+first pasting (run/paste_bubbles.py, mostly over fibres) is no longer used. The charts themselves are drawn in
 latex/submittal/07_air_pockets.tex.
 
 Usage (from the repository root):
@@ -45,10 +49,11 @@ import csv
 import os
 
 TABLE = "run/bubbles/bubble_test.csv"
-BUBBLES = "run/bubbles/pasted_bubbles.csv"
+GAP_TABLE = "run/bubbles/gap_bubble_test.csv"
+RESIN_TABLE = "run/bubbles/resin_bubble_test.csv"
 NULL = "run/bubbles/null_check.csv"
 # lines of the darkness scale, top to bottom (the chart reverses y)
-SCALE_ROWS = {"air": 1, "tube": 2, "ellipsoid": 3, "ball80": 4, "candidate": 5, "resin": 6}
+SCALE_ROWS = {"air": 1, "tube": 2, "ellipsoid": 3, "candidate": 4, "resin": 5}
 MIN_READINGS = 20
 # above this slice the fixed bore-air level reads the bore air too dark
 # (docs/log.md, chapter 25)
@@ -61,11 +66,24 @@ OUT = "latex/figures"
 LABEL_ANCHOR = {"11": 90, "26": 225, "35": 0, "424": 90}
 
 
-def roundness_rows(rows):
+def pasted_rows():
+    """The pasted bubbles found: shape (ball, ellipsoid or tube), width, length, roundness, darkness, checks."""
+    out = []
+    for r in csv.DictReader(open(GAP_TABLE)):
+        if r["found"] == "1":
+            out.append(dict(r, shape="ball", length=r["width"]))
+    for r in csv.DictReader(open(RESIN_TABLE)):
+        if r["found"] == "1":
+            shape = "ball" if r["shape"] == "ellipsoid" and r["width"] == r["length"] else r["shape"]
+            out.append(dict(r, shape=shape))
+    return out
+
+
+def roundness_rows(rows, pasted):
     """(roundness, height, group) for the dot strip; overlapping dots stacked."""
     out = []
     groups = ((1, "candidate", [float(r["roundness"]) for r in rows if r["kind"] == "candidate" and int(r["voxels"]) >= 2000]),
-              (0, "pasted", [float(r["roundness"]) for r in rows if r["kind"] == "pasted" and r["found"] == "1"]))
+              (0, "pasted", [float(r["roundness"]) for r in pasted]))
     for row, group, values in groups:
         placed = []
         for v in sorted(values):
@@ -78,14 +96,15 @@ def roundness_rows(rows):
     return out
 
 
-def scatter_rows(rows, shapes):
+def scatter_rows(rows, pasted):
     out = []
+    for r in pasted:
+        if r["darkness"]:
+            cls = "tube" if r["shape"] == "tube" else "ellipsoid"
+            out.append((float(r["roundness"]), 100 * float(r["darkness"]), cls, "{}"))
     for r in rows:
-        if not r["darkness"]:
+        if not r["darkness"] or r["kind"] != "candidate":
             continue
-        if r["kind"] == "pasted":
-            cls = "tube" if shapes[r["id"]] == "tube" else "ellipsoid"
-            label = "{}"
         else:
             cls = "large" if int(r["voxels"]) >= 2000 else "small"
             dark = 100 * float(r["darkness"])
@@ -102,24 +121,15 @@ def quantile(values, p):
     return v[a] + (v[b] - v[a]) * (i - a)
 
 
-def scale_groups(rows, bubbles, null_rows):
+def scale_groups(rows, pasted, null_rows):
     """Darkness (%) per line of the darkness scale."""
     groups = {k: [] for k in SCALE_ROWS}
     for r in rows:
-        if not r["darkness"] or int(r["checks"]) < MIN_READINGS:
-            continue
-        d = 100 * float(r["darkness"])
-        if r["kind"] == "candidate":
-            groups["candidate"].append(d)
-            continue
-        b = bubbles[r["id"]]
-        w, n = int(b["width"]), int(b["length"])
-        if b["shape"] == "tube":
-            groups["tube"].append(d)
-        elif n == 3 * w:
-            groups["ellipsoid"].append(d)
-        elif w == n == 32:
-            groups["ball80"].append(d)
+        if r["kind"] == "candidate" and r["darkness"] and int(r["checks"]) >= MIN_READINGS:
+            groups["candidate"].append(100 * float(r["darkness"]))
+    for r in pasted:
+        if r["darkness"] and int(r["checks"]) >= MIN_READINGS and r["shape"] in groups:
+            groups[r["shape"]].append(100 * float(r["darkness"]))
     for r in null_rows:
         if int(r["checks"]) < MIN_READINGS:
             continue
@@ -132,15 +142,14 @@ def scale_groups(rows, bubbles, null_rows):
 
 def main():
     rows = list(csv.DictReader(open(TABLE)))
-    bubbles = {b["id"]: b for b in csv.DictReader(open(BUBBLES))}
-    shapes = {i: b["shape"] for i, b in bubbles.items()}
+    pasted = pasted_rows()
 
     with open(os.path.join(OUT, "bubble_roundness.dat"), "w", newline="\n") as f:
         f.write("roundness row group\n")
-        for v, y, group in roundness_rows(rows):
+        for v, y, group in roundness_rows(rows, pasted):
             f.write(f"{v:.3f} {y:.3f} {group}\n")
 
-    pts = scatter_rows(rows, shapes)
+    pts = scatter_rows(rows, pasted)
     with open(os.path.join(OUT, "bubble_scatter.dat"), "w", newline="\n") as f:
         f.write("roundness darkness class label anchor\n")
         for r, d, cls, label in pts:
@@ -154,10 +163,10 @@ def main():
         f.write("roundness darkness\n")
         f.write(f"{rs[int(0.05 * (len(rs) - 1))]:.3f} {ds[int(0.05 * (len(ds) - 1))]:.1f}\n")
 
-    groups = scale_groups(rows, bubbles, list(csv.DictReader(open(NULL))))
+    groups = scale_groups(rows, pasted, list(csv.DictReader(open(NULL))))
     with open(os.path.join(OUT, "darkness_dots.dat"), "w", newline="\n") as f:
         f.write("darkness row group\n")
-        for key in ("candidate", "ball80", "ellipsoid", "tube"):
+        for key in ("candidate", "ellipsoid", "tube"):
             group = "candidate" if key == "candidate" else "pasted"
             for d in groups[key]:
                 f.write(f"{d:.1f} {SCALE_ROWS[key]} {group}\n")

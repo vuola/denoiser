@@ -4633,3 +4633,89 @@ cancels, the noise of 820–930 counts as the 4-apart value, and the
 variance of the mean along z (equation of section 24.6) with 0.44 from the
 shares and 0.438 measured. The comparison with 2024 is dropped
 (section 24.7, item 4). The equations now carry labels.
+
+## 25. Null test of the 20-slice darkness check
+
+The report (section 7.2) keeps for the darkness verdict only the
+candidates with at least 20 readings in the check (41 of the 127 long
+enough for it). The 20 was first a labelling rule of the scatter chart
+(section 23.5), not derived. The expected argument was noise: one reading
+is a 3 × 3 spot of the mean along z, about 0.35 of the epoxy–air step by
+the variance of section 24.6, and neighbouring readings share 16 of their
+17 slices, so 20 readings give only a few independent values and a noise
+of about 0.2. This chapter measures it.
+
+### 25.1 Method
+
+`run/null_check.py` applies the check unchanged (`bubble_test.measure`) to
+straight tubes along z, 7 and 11 voxels wide, that the search did not
+find. A tube of L slices gets 2 (L − 20) readings; L = 22–70 gives 4–100.
+
+- **Epoxy arm**, 300 tubes per width and length: in a random calibration
+  cell with an epoxy level, centred on a resin site, the darkest 3 × 3
+  spot of the mean along z in a 15 × 15 window 30 slices below the tube,
+  kept if it reads between half a step below and half a step above epoxy.
+  That mean shares no slice with the data the check reads, so the noise is
+  independent. Tubes within 5 voxels of a candidate's box are skipped.
+  Levels: the local cell (`run/calibration/sample3_levels.csv`). A first
+  version without the resin site put tubes on glass fibres and read −0.8
+  to −2.3.
+- **Air arm**, 150 tubes per width and length: in the bore hole, within
+  120 voxels of its axis. Levels: the measured bore-hole air (14 321) and
+  the epoxy of the innermost ring of the slab.
+
+Written: `run/bubbles/null_check.csv` (one row per tube),
+`run/bubbles/null_check_summary.csv`. Run time 3 minutes on the second
+machine.
+
+### 25.2 Results
+
+Darkness in units of the epoxy–air step:
+
+| Readings | Air, slices < 1450: spread | Epoxy, ring ≥ 500: spread | Epoxy, ring ≥ 500: 95th percentile | Epoxy, all: highest of 600 |
+|---|---|---|---|---|
+| 4 | 0.20 | 0.39 | 0.41 | 0.73 |
+| 8 | 0.19 | 0.37 | 0.40 | 0.81 |
+| 12 | 0.20 | 0.37 | 0.42 | 0.73 |
+| 16 | 0.19 | 0.34 | 0.34 | 0.66 |
+| 20 | 0.18 | 0.36 | 0.40 | 0.91 |
+| 30 | 0.15 | 0.38 | 0.41 | 0.94 |
+| 40 | 0.16 | 0.34 | 0.33 | 0.69 |
+| 60 | 0.15 | 0.35 | 0.37 | 0.99 |
+| 100 | 0.11 | 0.42 | 0.34 | 0.62 |
+
+1. **The spread hardly depends on the number of readings.** Noise alone
+   would shrink it by √5 from 4 to 20 readings. It stays at about 0.36 in
+   epoxy and 0.2 in air: it comes from differences between sites (the
+   local resin level, fibre edges near the spot, errors of the local
+   levels), not from the noise of the readings, which 4 readings already
+   average well enough. The epoxy spread is larger towards the bore
+   (0.62 in ring 200–300, 0.35 from ring 700).
+2. **Resin seldom reads as air at any number of readings**: mean −0.05 to
+   −0.12, 95th percentile about 0.40, at most 0.7 % of the tubes above
+   0.75.
+3. **Air reads about 1.0** below slice 1500 (slab means 1.01–1.14), but
+   0.60–0.73 in slices 1500–2000. This is most likely the scale of the air
+   arm (one fixed bore-hole air level, epoxy of the innermost ring), not
+   the check; not followed up.
+
+### 25.3 What it means for the qualifier
+
+- 20 readings cannot be argued as a noise criterion. It works as a
+  length criterion: a candidate at least 30 slices (75 µm) long, so that
+  the readings 20 slices away lie well inside a void running along z. A
+  void that tapers (the pasted ellipsoids and short balls) reads low
+  because its readings fall near or beyond its ends; a low reading of a
+  short candidate does not rule out air.
+- Short candidates that read dark with few readings are not explained by
+  noise: 27 (85 %, 8 readings, 24 slices, roundness 0.73), 100 (79 %, 2,
+  21, 0.83), 612 (72 %, 2, 21, 0.82), 78 (70 %, 6, 23, 0.76). Plain resin
+  almost never reads this dark. 100 and 612 also lie within the roundness
+  of the pasted bubbles (0.77–0.95).
+- Caveat: the real candidates read darker than random resin (median 18 %
+  for those with 20 readings or more, against about −8 % here). Their
+  check slices lie inside the candidate, whose voxels there the search
+  kept because they were dark in the raw scan, so some selection may leak
+  into the check; or their resin is of lower density. The test cannot
+  separate the two, so a threshold taken from it would be too lenient for
+  real candidates.

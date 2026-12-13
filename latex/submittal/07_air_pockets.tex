@@ -122,8 +122,7 @@ selection and measurement must use independent data
 \emph{20-slice check} finds, in each slice, the darkest spot
 ($3\times3$ voxels) of the candidate and reads the same spot exactly 20
 slices up and down; darkness is the mean of these readings. A real cavity
-along the fibres is still there; a dip of the noise is not. The check needs
-a candidate at least 21 slices long.
+along the fibres is still there; a dip of the noise is not.
 
 Unlike the search, the check reads the filtered scan, the mean along $z$
 of Section~\ref{sec:denoising}. The search must not use it, because it would
@@ -134,8 +133,14 @@ those of the spot, so the noise there is new. The dilution still limits
 what the check can tell. It reads air only where the shape runs on for at
 least eight slices on either side of the reading, as a tube along the
 fibres does; a round bubble narrows towards its ends and reads less.
-Darkness therefore decides between air and resin for shapes long along
-$z$, and roundness decides for round ones.
+Darkness is therefore used only for candidates at least 30 slices
+(75\um) long, which gives each at least 20 readings well inside the shape;
+shorter ones are judged by their roundness and by comparison with pasted
+bubbles. Noise does not set this limit. Applied to straight tubes placed at
+random in resin, away from any candidate, the check reads below 40\,\% at
+95\,\% of the places and above 75\,\% at fewer than one in a hundred,
+whether it has 4 readings or 100; in the air of the bore hole it reads
+about 100\,\%.
 
 \paragraph{Bubbles pasted into the scan.}
 To see what a real bubble looks like to the search and to both measures,
@@ -171,13 +176,13 @@ The large candidates are less round than the pasted bubbles
 darkness check (Figure~\ref{fig:scatter}) the pasted tubes read 57--110\,\%
 (median 94\,\%), close to air as they should; the pasted ellipsoids read
 about 55\,\% median and the balls of 80\um\ about 50\,\%, those of 60\um\ only
-about 15\,\%, because they narrow towards their ends. The candidates
-checked at 20 places or more read a median of only 18\,\%. They are 30 to
+about 15\,\%, because they narrow towards their ends. The 41 candidates
+long enough for the check read a median of only 18\,\%. They are 30 to
 160 slices long and only 5 to 11 voxels wide, three to nineteen times
 longer than wide, running along the fibres like the tubes, so they would read like the tubes if they held air: they are
 resin of somewhat lower density. A round bubble of 60\um\ would also read
-little, but it spans only 24 slices and is too short to be checked at 20
-places; for round shapes the roundness decides. Five candidates read more than 75\,\%. Two of them,
+little, but it spans only 24 slices and is too short for the check; for
+round shapes the roundness decides. Five candidates read more than 75\,\%. Two of them,
 candidates 11 and 26, lie well inside the rod: in each, the darkest spot
 stays in the same place over about 60 slices (0.15\,mm), reads at the air
 level and is still as dark 20 slices away (98\,\% and 102\,\%), and their
@@ -251,3 +256,44 @@ and every ball of 30\um\ or more, but none of 20\um\ or less; ellipsoids
 25--30\um\ across and voids along the fibres from about 20--30\um\ wide.
 Voids as narrow as candidates 11 and 26 are at the edge of what the search
 can see, and others like them may be missed.
+
+\paragraph{Bubbles in resin gaps.}
+Found is not the same as recognised. The search shrinks a bubble to the
+voxels darker than the midpoint, so a ball of 30\um\ comes out as about
+700 voxels and one of 40\um\ as about 1\,700: they fall among the 715
+small candidates of 500--1\,999 voxels, most of them too short for the
+darkness check. The pasted bubbles above lay mostly over fibres and stood
+out against the bright glass. A real bubble is more likely to sit in
+resin, and a gap where a fibre is missing (the fibres are 35--40\um\
+across) is about the size of a 30\um\ bubble. A second test therefore
+pasted 64 balls of 25, 30, 40 and 50\um, sixteen of each, into such resin
+gaps, searched the copy in the same way, and compared the balls with the
+real candidates of the same size: by roundness, by the share of their
+voxels that are seeds, and by how far their mean lies below epoxy in units
+of its noise. Both groups now sit in resin and were picked by the same
+search, so the comparison is fair.
+
+The search found all 64 balls. From 40\um\ on they stand apart: limits
+that keep 14 of the 16 balls of 40\um\ keep none of the 86 real candidates
+of that size, and no real candidate lies within the range of the balls of
+50\um. At 30\um\ they do not. Limits that keep 11 of the 16 balls still
+keep 4 real candidates, and in the pictures some balls show a black core
+while others look like a resin pool (Figure~\ref{fig:gaps}). Air against
+resin is one step from epoxy to air, as large as the noise of a single
+voxel; over a fibre the same ball lies four steps below the glass. The 31
+most bubble-like small candidates, viewed one by one, are all grey resin
+pockets that run on along the fibres; but a bubble of 25--40\um\ sitting
+in such a gap could not be told apart from them.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/gap_views.png}
+\caption{Balls of 30\um\ pasted into resin gaps (top) and two real
+candidates (bottom). Each item: a slice of $48\times48$ voxels
+(0.12\,mm), raw and filtered, and a section along the rod over 81 slices,
+filtered; red ticks mark the centre. Top left, a ball that shows as a black
+core; top right, one that cannot be told from the resin pool around it.
+Bottom left, candidate 100, the most bubble-like of the real candidates;
+bottom right, candidate 17, a resin pool where a fibre is missing.}
+\label{fig:gaps}
+\end{figure}

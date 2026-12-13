@@ -4719,3 +4719,120 @@ Darkness in units of the epoxy–air step:
   into the check; or their resin is of lower density. The test cannot
   separate the two, so a threshold taken from it would be too lenient for
   real candidates.
+
+## 26. Compact candidates and bubbles in resin gaps
+
+The report's answer "no bubble of 30 µm or more" rested on the pasted
+bubbles of chapter 23. The search shrinks a bubble: a pasted ball of
+30 µm is found as about 540 voxels, 40 µm as about 1 440, 50 µm as about
+3 000. Bubbles of 30–40 µm therefore lie among the 715 candidates of
+500–1 999 voxels, not among the 18 large ones that chapter 23 judged one by
+one. Most of these are shorter than 30 slices, so the darkness check
+(chapter 25) does not apply, and 172 of them are as round (0.80 or more) as
+the lower part of the pasted bubbles. This chapter checks whether a bubble
+of that size could hide among them.
+
+### 26.1 Views of the compact candidates
+
+`run/candidate_views.py` shows each item in three panels, 48 × 48 voxels
+around its centre on one grey window: a raw slice, the same slice of the
+mean along z, and a section along the rod over 81 slices of the mean along
+z. Pasted bubbles are rebuilt in memory from their list (the pasted copies
+need not exist). Viewed: candidates 17, 27, 100, 612 and 78 (section 25.3),
+the 12 roundest of 500–1 999 voxels, the 14 that resemble the pasted balls
+on roundness ≥ 0.80, significance ≥ 9.5 and seed share ≥ 0.2, and pasted
+balls of 30 and 40 µm.
+
+- The pasted balls of chapter 23 are black discs in the raw slice and short
+  dark blobs in the section.
+- All 31 candidates are grey, star-shaped resin pockets between fibres,
+  continuing along the rod through the whole section. Candidate 17
+  (Appendix B "unresolved") is a resin pool in the place of a missing
+  fibre. Candidate 27 has a slightly darker core in a large pool.
+
+But the pasted balls of chapter 23 lie mostly over fibres (they replace
+whatever is there), where they stand out against glass. A real bubble is
+more likely to sit in resin, and a gap left by a missing fibre (fibres
+35–40 µm) is about the size of a 30 µm bubble.
+
+### 26.2 Bubbles pasted into resin gaps
+
+`run/paste_in_gaps.py paste` pastes balls of 25, 30, 40 and 50 µm, 16 of
+each, centred on resin gaps: in the mean along z at the centre slice and 8
+slices above and below, every voxel within 4 voxels of the centre reads
+below the midpoint between local epoxy and glass; the site is the darkest
+such centre in a 31 × 31 window around a random place, 60 voxels from
+other bubbles and 40 from every candidate of 100 voxels or more. Pasting
+as in `run/paste_bubbles.py`. The copy (`data/pasted/Sample3_gaps/`,
+24 GB, local) was searched like the scan (`run/bubbles/gap_pockets.csv`,
+4 041 pockets) and measured by `paste_in_gaps.py measure`
+(`run/bubbles/gap_bubble_test.csv`).
+
+A new measure, the **dip along z** (`paste_in_gaps.py profile`,
+`run/bubbles/gap_profile.csv`): the darkest 3 × 3 spot of the mean along z
+within 4 voxels of the centre, against the same spot 20 slices up and
+down, in epoxy–air steps. It is biased by the selection like every measure
+on the found voxels, but equally for the pasted balls and the candidates:
+both now sit in resin gaps and were picked by the same search, so the
+comparison is fair.
+
+| Ball | Found | Voxels found | Roundness | Significance | Seed share | Dip |
+|---|---|---|---|---|---|---|
+| 25 µm | 16 of 16 | 321–667 (417) | 0.81–0.91 (0.86) | 6.5–14.2 (9.7) | 0.02–0.32 (0.18) | 0.36–1.04 (0.71) |
+| 30 µm | 16 of 16 | 602–1 093 (705) | 0.78–0.90 (0.87) | 7.4–13.5 (9.6) | 0.14–0.41 (0.22) | 0.52–1.38 (0.84) |
+| 40 µm | 16 of 16 | 1 494–2 379 (1 686) | 0.79–0.91 (0.87) | 8.0–14.7 (11.1) | 0.17–0.54 (0.41) | 0.62–1.42 (1.21) |
+| 50 µm | 16 of 16 | 2 872–4 225 (3 269) | 0.79–0.93 (0.89) | 8.3–17.3 (11.8) | 0.29–0.73 (0.50) | 0.98–2.34 (1.47) |
+
+Range (median). The real candidates (median / 90th percentile):
+
+| Voxels | Candidates | Roundness | Significance | Seed share | Dip |
+|---|---|---|---|---|---|
+| 500–1 199 | 640 | 0.77 / 0.82 | 7.8 / 9.3 | 0.15 / 0.28 | 0.51 / 0.82 |
+| 1 200–2 599 | 86 | 0.74 / 0.80 | 8.2 / 9.5 | 0.18 / 0.32 | 0.54 / 0.93 |
+| 2 600 or more | 7 | 0.71 / 0.76 | 8.4 / 10.1 | 0.26 / 0.41 | 0.54 / 0.68 |
+
+Counted with rules set at the lowest values of the pasted balls of one
+size, applied to the real candidates of the matching size:
+
+- **50 µm:** no real candidate of 2 600 voxels or more lies within the
+  range of all 16 balls (roundness, significance, seed share).
+- **40 µm:** roundness ≥ 0.82, significance ≥ 8.7 and seed share ≥ 0.26
+  keep 14 of the 16 balls and none of the 86 real candidates of 1 200–2 599
+  voxels. Within the range of all 16 lie 7 real candidates (16, 17, 19, 24,
+  28, 44, 46); all are resin channels in the views.
+- **30 µm:** no rule separates. The range of all 16 holds 154 of the 640
+  real candidates of 500–1 199 voxels; adding the dip, 67. Rules that keep
+  14 of 16 balls keep 19 real candidates, rules that keep 11 of 16 still 4
+  (100, 254, 612, 697).
+
+In the views a 30 µm ball in a resin gap is often not distinct either:
+some show a black round core (g18, g19, g23), others look like a resin pool
+(g21, g25, g30). Air against resin is one epoxy–air step, the noise of a
+single voxel; over fibres the same ball stands out against glass, four
+steps brighter.
+
+### 26.3 What it means for the answer
+
+- The search finds bubbles from 25 µm on, wherever they sit (all 16 of
+  25 µm in resin gaps, 7 of 8 over fibres).
+- **No bubble of 40 µm or more** is present: such a bubble would stand
+  apart from every real candidate, in a resin gap as among fibres. The 40
+  µm rule is set on the same 16 balls and so somewhat optimistic; it keeps
+  a single 40 µm bubble in a resin gap about 7 times in 8, and several
+  would almost surely show.
+- **Bubbles of 25–40 µm** are found, and among fibres they would stand out,
+  but one sitting in a resin gap cannot be told from the resin pockets of
+  lower density, by the measures or by eye. They cannot be ruled out.
+- Candidate 17 is a resin pool; Appendix B's "unresolved" is replaced.
+  The two thin voids (11, 26) and the three border regions (2, 35, 424) are
+  unchanged. The short dark candidates of section 25.3 (27, 100, 612, 78)
+  are resin pockets in the views; 27 and 100 are the most bubble-like of
+  the real candidates.
+
+### 26.4 Files
+
+| File | Purpose |
+|---|---|
+| `run/candidate_views.py` | Three-panel views of candidates (`c<id>`), pasted bubbles (`p<id>`) and bubbles in resin gaps (`g<id>`); one sheet of all |
+| `run/paste_in_gaps.py` | `paste`: balls in resin gaps, `run/bubbles/gap_bubbles.csv` and the copy in `data/pasted/Sample3_gaps/`; `measure`: `run/bubbles/gap_bubble_test.csv`; `profile`: the dip along z, `run/bubbles/gap_profile.csv` |
+| `run/bubbles/gap_pockets.csv` (+ record, summary) | Search on the copy (`denoiser pockets`, as for the scan) |

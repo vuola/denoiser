@@ -114,7 +114,11 @@ The roundness of a candidate is the mean over its slices, weighted by area.
 Darkness is measured on a scale from 0\,\% at the local epoxy level to
 100\,\% at the local air level. It cannot be read from the candidate's own
 voxels: the search kept exactly those voxels where the noise happened to
-be dark, so they read as air whatever the region is. Instead, the
+be dark, so they read as air whatever the region is. This is the
+selection bias known in image analysis as circular analysis: a quantity
+measured on the same noisy data that selected the region is biased, and
+selection and measurement must use independent data
+\cite{kriegeskorte_circular_2009}. Instead, the
 \emph{20-slice check} finds, in each slice, the darkest spot
 ($3\times3$ voxels) of the candidate and reads the same spot exactly 20
 slices up and down; darkness is the mean of these readings. A real cavity

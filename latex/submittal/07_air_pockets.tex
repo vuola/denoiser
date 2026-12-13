@@ -115,10 +115,23 @@ Darkness is measured on a scale from 0\,\% at the local epoxy level to
 100\,\% at the local air level. It cannot be read from the candidate's own
 voxels: the search kept exactly those voxels where the noise happened to
 be dark, so they read as air whatever the region is. Instead, the
-\emph{20-slice check} finds the darkest spot of the candidate in a slice
-of the filtered scan and reads the same spot 20 slices up and down, where
-the noise is new. A real cavity along the fibres is still there; a dip of
-the noise is not. The check needs a candidate at least 21 slices long.
+\emph{20-slice check} finds, in each slice, the darkest spot
+($3\times3$ voxels) of the candidate and reads the same spot exactly 20
+slices up and down; darkness is the mean of these readings. A real cavity
+along the fibres is still there; a dip of the noise is not. The check needs
+a candidate at least 21 slices long.
+
+Unlike the search, the check reads the filtered scan, the mean along $z$
+of Section~\ref{sec:denoising}. The search must not use it, because it would
+dilute a short bubble and miss it. The check comes after the candidate is
+found, and needs a reading with little noise: the mean along $z$ leaves
+0.44 of the noise, and 20 slices away its 17 slices share no voxel with
+those of the spot, so the noise there is new. The dilution still limits
+what the check can tell. It reads air only where the shape runs on for at
+least eight slices on either side of the reading, as a tube along the
+fibres does; a round bubble narrows towards its ends and reads less.
+Darkness therefore decides between air and resin for shapes long along
+$z$, and roundness decides for round ones.
 
 \paragraph{Bubbles pasted into the scan.}
 To see what a real bubble looks like to the search and to both measures,
@@ -152,9 +165,15 @@ and tested exactly like the scan.
 The large candidates are less round than the pasted bubbles
 (Figure~\ref{fig:roundness}): 0.53--0.81 against 0.77--0.95. In the
 darkness check (Figure~\ref{fig:scatter}) the pasted tubes read 57--110\,\%
-(median 94\,\%), close to air as they should. The candidates checked at 20
-places or more read a median of only 18\,\%: they are resin of somewhat
-lower density, not air. Five candidates read more than 75\,\%. Two of them,
+(median 94\,\%), close to air as they should; the pasted ellipsoids read
+about 55\,\% and the balls of 80\um\ about 50\,\%, those of 60\um\ only
+about 15\,\%, because they narrow towards their ends. The candidates
+checked at 20 places or more read a median of only 18\,\%. They are 30 to
+160 slices long and only 5 to 11 voxels wide, three to nineteen times
+longer than wide, running along the fibres like the tubes, so they would read like the tubes if they held air: they are
+resin of somewhat lower density. A round bubble of 60\um\ would also read
+little, but it spans only 24 slices and is too short to be checked at 20
+places; for round shapes the roundness decides. Five candidates read more than 75\,\%. Two of them,
 candidates 11 and 26, lie well inside the rod: in each, the darkest spot
 stays in the same place over about 60 slices (0.15\,mm), reads at the air
 level and is still as dark 20 slices away (98\,\% and 102\,\%), and their

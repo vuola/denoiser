@@ -25,7 +25,7 @@ every test is kept only if it helps to answer it.
 | Grey levels (mean along z) | Epoxy (resin pools) 15 115 near the bore hole to 15 595 near the surface, glass 19 020 to 19 800, air (measured: 14 320 in the bore hole, 13 610–13 860 around the rod, linear in radius between) 14 240 next to the bore hole to 13 880 in the outer ring; the levels also drift around the axis, by up to about 700 in the outer ring. Along the scan epoxy is stable to ±20, glass drops by about 170. Epoxy lies 870–1 700 counts (0.97–2.07 noise units) above air, glass 4.3–5.1 noise units above epoxy. The ratio k = (glass − air) / (epoxy − air) from the bore hole (5.96) would put air in the outer rod 850 too high: the brightening of the materials towards the surface does not apply to air. Resin next to fibres reads 160–290 higher than in the pools. Per cell in `run/calibration/sample3_levels.csv` |
 | Noise | 820–930 counts per voxel in the rod, lower towards the surface; 790–850 in the bore-hole air. Neighbours along z share 45 % of it |
 | Usable slices | 250–2000; the ends of the scan are degraded |
-| Dark regions | 3 977 candidates darker than epoxy (steps 4.5–4.6): 18 of 2 000 voxels (39 µm) or more, 2 of 4 000, 1 of 8 000 (the largest 8 768 voxels), none of 16 000. **Two are likely thin voids along the fibres** (candidates 11 and 26: about 10 µm wide, 0.15 mm long, as dark as air over about 60 slices). Three at the border of the analysis region are unresolved. The rest are resin of lower density: star-shaped, a median 18 % of the way from epoxy to air. No bubble of 30 µm or more. More frequent towards the surface. List and summary in `run/pockets/`, the bubble test in `run/bubbles/` |
+| Dark regions | 3 977 candidates darker than epoxy (steps 4.5–4.6): 18 of 2 000 voxels (39 µm) or more, 2 of 4 000, 1 of 8 000 (the largest 8 768 voxels), none of 16 000. **Two are likely thin voids along the fibres** (candidates 11 and 26: about 10 µm wide, 0.15 mm long, as dark as air over about 60 slices). Three at the border of the analysis region are unresolved. The rest are resin of lower density: star-shaped, a median 18 % of the way from epoxy to air. No bubble of 40 µm or more; a bubble of 25–40 µm sitting in a resin gap between fibres cannot be told from resin of lower density. More frequent towards the surface. List and summary in `run/pockets/`, the bubble test in `run/bubbles/` |
 | Storage | Scans in `data/RAW/`, local only and never in git |
 | Test data | Two tracked 64³ crops of older 5 µm scans (`tests/data/`) and the synthetic rod phantom (`tests/phantom/`), for the unit tests and checks |
 
@@ -41,7 +41,7 @@ every test is kept only if it helps to answer it.
 | Calibration | `denoiser calibrate --sectors 8`, in cells of 125 slices × rings of 100 voxels × 8 sectors of 45° around the rod axis (881 cells). Glass is the upper histogram peak of the mean along z in each cell; epoxy the peak of the resin pools only (voxels with no glass within 2 voxels in the slice; a cell with fewer than 20 000 such voxels takes the epoxy of the nearest ring); the two peaks at least 3 000 apart. Noise is the robust sigma of the raw scan. Air is measured (`--air measured`, the default): the bore-hole air in slices 250–1499 (`--ratio-slices`, below the body in the bore hole) on the inside, the air 30–100 voxels beyond the rod surface on the outside (leaving out the outer 40 voxels of the field of view), linear in radius between. The ratio k is still reported. Later steps interpolate the levels between cell centres in z, radius and angle |
 | Classification | `denoiser classify`: glass at or above the midpoint between the local epoxy and glass levels, air below the midpoint between air and epoxy, epoxy in between; the levels of the calibration cells interpolated between the cell centres. The whole region is classified on the mean along z; NLM was compared on four blocks and gives the same labels for 96–97 % of the voxels. The air label of a single voxel is noise (the threshold lies 1.2–2.3 filtered noise units below epoxy) and is not evidence of air |
 | Air pocket | `denoiser pockets` on the raw scan. Seed: the mean of a 7 × 7 × 7 cube at least 6 noise units below the local epoxy level, the noise of that mean 0.155 of the voxel noise (measured; neighbours share noise), so a seed is about at the air level over 17.5 µm. Extent: voxels within a seed's cube whose 3³ mean lies below the midpoint of air and epoxy; 26-connected regions holding a seed are the candidates. A dark region can also be low-density resin or porosity, and the larger it is the more likely it is air, so results are reported side by side at volume limits of 500–64 000 voxels (25–124 µm equivalent diameter); the reader picks the limit. The listed mean and air_fraction are biased dark by the selection and only rank candidates |
-| Bubble test | `run/bubble_test.py` on every candidate of 500 voxels or more. **Roundness:** area over the area of its convex outline (a rubber band), per slice; pasted bubbles 0.77–0.95, gaps between fibres much less. **Darkness by the 20-slice check:** the darkest spot of the mean along z in a slice, read 20 slices up and down, where the noise is new (a candidate's own voxels read as dark as air by selection); 0 % epoxy, 100 % air; for candidates at least 21 slices long; pasted straight tubes 79–110 %. Both compared with bubbles cut out of the bore-hole air and pasted into a copy of the scan (`run/paste_bubbles.py`), which also give the detection limit: balls from 25–30 µm, voids along the fibres from 20–30 µm wide |
+| Bubble test | `run/bubble_test.py` on every candidate of 500 voxels or more. **Roundness:** area over the area of its convex outline (a rubber band), per slice; pasted bubbles 0.80–0.91 for nine in ten, gaps between fibres much less. **Darkness by the 20-slice check:** the darkest spot of the mean along z in a slice, read 20 slices up and down, where the noise is new (a candidate's own voxels read as dark as air by selection); 0 % epoxy, 100 % air; used for candidates at least 30 slices long (20 readings or more). Random straight tubes in resin read below 40 % at 95 % of places (`run/null_check.py`); pasted tubes 82–115 % (20 readings or more). Both measures compared with bubbles cut out of the bore-hole air and pasted into copies of the scan, centred in resin gaps and channels (`run/paste_in_gaps.py`, `run/paste_in_resin.py`), which also give the detection limit: balls from 25 µm, voids along the fibres from 20 µm wide. From 40 µm the pasted balls stand apart from every real candidate of their size; at 25–40 µm they do not |
 | Artefacts | Told apart from air pockets by the size limit, the bubble test, checking each candidate on slice images, and comparing the rate of candidates in the middle of the scan with the rate near its ends. Candidates at the border of the analysis region (bore-hole rim, surface band) are reported as unresolved |
 | Large volumes | Read and written piece by piece (slices for the mean along z, tiles with a margin for NLM); the scan does not fit in memory. Results equal those of filtering the whole scan at once |
 | Filtering | One command, `denoiser run`, with the method as a setting; every run writes `run_record.txt` with every setting. NLM works on the stored values, so sigma and h are in stored units |
@@ -101,6 +101,26 @@ denoiser pockets <scan> --levels CSV --region FILE --out CSV [--volume-limits V1
                                             air pocket candidates, and a summary at volume limits
 ```
 
+Analysis scripts in `run/` (each documents its inputs, outputs and usage at
+its top):
+
+```
+python run/outlines.py           rod and bore-hole axes, region file
+python run/bubble_test.py        roundness and darkness of the candidates
+python run/null_check.py         20-slice check on random tubes in resin and bore-hole air
+python3 run/paste_in_gaps.py     paste | measure | profile: balls of 25-50 um in resin gaps
+python3 run/paste_in_resin.py    paste | measure: small balls, ellipsoids, tubes in resin
+python run/candidate_views.py    slice and section views of candidates and pasted bubbles
+python run/figures.py            slice figures of the reports
+python run/level_profile.py      grey levels and glass share by ring (chart data)
+python run/bubble_figures.py     roundness, darkness and darkness-scale chart data
+```
+
+The pasting scripts write a 24 GB copy of the scan and are followed by
+`denoiser pockets` on it, as given in their usage. `run/paste_bubbles.py`
+(the first pasting, at random places over fibres) is kept for the record
+but no longer used.
+
 `<scan>` is a scan folder, its `.vgi` or its `.vol`; a raw file without
 `.vgi` is described with `--raw W H D` (and `--type`, `--big-endian`,
 `--header`). `denoiser --help` lists every option.
@@ -157,3 +177,7 @@ Nothing.
 | D | Decision: mean along z (R = 8) is the filter method, NLM a check; phase 5 dropped; fibre drift measured | [ch. 21](docs/log.md#21-decision-point-d--nlm-or-mean-along-z) |
 | 4.5 | Search for air pockets, `denoiser pockets`; results at volume limits; calibration in sectors with epoxy from resin pools | [ch. 22](docs/log.md#22-step-45--search-for-air-pockets) |
 | 4.6 | Bubble test (roundness, 20-slice darkness check) against bubbles pasted into the scan; detection limit; air level measured | [ch. 23](docs/log.md#23-step-46--validation-and-the-bubble-test) |
+| — | Noise correlation of `Sample3` against the 2024 scans | [ch. 24](docs/log.md#24-noise-correlation-of-sample3-against-the-2024-scans) |
+| — | Null test of the 20-slice darkness check, `run/null_check.py` | [ch. 25](docs/log.md#25-null-test-of-the-20-slice-darkness-check) |
+| — | Compact candidates viewed; balls pasted into resin gaps, `run/paste_in_gaps.py`; answer moved to 40 µm | [ch. 26](docs/log.md#26-compact-candidates-and-bubbles-in-resin-gaps) |
+| — | All pasted bubbles in resin, `run/paste_in_resin.py`; first pasting dropped | [ch. 27](docs/log.md#27-all-pasted-bubbles-in-resin) |

@@ -20,9 +20,20 @@ Writes into latex/figures/:
                            overlap
     bubble_corner.dat      the corner where the pasted tubes lie: from the
                            lowest 5 % of their roundness and darkness up
+    darkness_dots.dat      darkness (%) of every candidate and every pasted
+                           tube, ellipsoid and 80 um ball with 20 readings
+                           or more, one dot each; row: the line of the
+                           darkness scale (SCALE_ROWS); group: candidate
+                           or pasted
+    darkness_bands.dat     per line of the darkness scale: 5 %, median and
+                           95 % of the darkness and the count; the resin
+                           and bore-air lines come from the null test
+                           (straight tubes at random, not selected by the
+                           search), bore air only below slice AIR_Z_MAX
 
-Reads run/bubbles/bubble_test.csv (run/bubble_test.py) and
-run/bubbles/pasted_bubbles.csv. The charts themselves are drawn in
+Reads run/bubbles/bubble_test.csv (run/bubble_test.py),
+run/bubbles/pasted_bubbles.csv and run/bubbles/null_check.csv
+(run/null_check.py). The charts themselves are drawn in
 latex/submittal/07_air_pockets.tex.
 
 Usage (from the repository root):
@@ -35,6 +46,13 @@ import os
 
 TABLE = "run/bubbles/bubble_test.csv"
 BUBBLES = "run/bubbles/pasted_bubbles.csv"
+NULL = "run/bubbles/null_check.csv"
+# lines of the darkness scale, top to bottom (the chart reverses y)
+SCALE_ROWS = {"air": 1, "tube": 2, "ellipsoid": 3, "ball80": 4, "candidate": 5, "resin": 6}
+MIN_READINGS = 20
+# above this slice the fixed bore-air level reads the bore air too dark
+# (docs/log.md, chapter 25)
+AIR_Z_MAX = 1450
 OUT = "latex/figures"
 # TikZ anchor of a label against its dot, as an angle (0 east: the label
 # sits to the left of its dot; 90 north: below; 45 north east: below left;
@@ -76,9 +94,46 @@ def scatter_rows(rows, shapes):
     return out
 
 
+def quantile(values, p):
+    v = sorted(values)
+    i = p * (len(v) - 1)
+    a = int(i)
+    b = min(a + 1, len(v) - 1)
+    return v[a] + (v[b] - v[a]) * (i - a)
+
+
+def scale_groups(rows, bubbles, null_rows):
+    """Darkness (%) per line of the darkness scale."""
+    groups = {k: [] for k in SCALE_ROWS}
+    for r in rows:
+        if not r["darkness"] or int(r["checks"]) < MIN_READINGS:
+            continue
+        d = 100 * float(r["darkness"])
+        if r["kind"] == "candidate":
+            groups["candidate"].append(d)
+            continue
+        b = bubbles[r["id"]]
+        w, n = int(b["width"]), int(b["length"])
+        if b["shape"] == "tube":
+            groups["tube"].append(d)
+        elif n == 3 * w:
+            groups["ellipsoid"].append(d)
+        elif w == n == 32:
+            groups["ball80"].append(d)
+    for r in null_rows:
+        if int(r["checks"]) < MIN_READINGS:
+            continue
+        if r["arm"] == "epoxy":
+            groups["resin"].append(100 * float(r["darkness"]))
+        elif r["arm"] == "air" and float(r["z0"]) < AIR_Z_MAX:
+            groups["air"].append(100 * float(r["darkness"]))
+    return groups
+
+
 def main():
     rows = list(csv.DictReader(open(TABLE)))
-    shapes = {b["id"]: b["shape"] for b in csv.DictReader(open(BUBBLES))}
+    bubbles = {b["id"]: b for b in csv.DictReader(open(BUBBLES))}
+    shapes = {i: b["shape"] for i, b in bubbles.items()}
 
     with open(os.path.join(OUT, "bubble_roundness.dat"), "w", newline="\n") as f:
         f.write("roundness row group\n")
@@ -99,7 +154,21 @@ def main():
         f.write("roundness darkness\n")
         f.write(f"{rs[int(0.05 * (len(rs) - 1))]:.3f} {ds[int(0.05 * (len(ds) - 1))]:.1f}\n")
 
-    for name in ("bubble_roundness.dat", "bubble_scatter.dat", "bubble_corner.dat"):
+    groups = scale_groups(rows, bubbles, list(csv.DictReader(open(NULL))))
+    with open(os.path.join(OUT, "darkness_dots.dat"), "w", newline="\n") as f:
+        f.write("darkness row group\n")
+        for key in ("candidate", "ball80", "ellipsoid", "tube"):
+            group = "candidate" if key == "candidate" else "pasted"
+            for d in groups[key]:
+                f.write(f"{d:.1f} {SCALE_ROWS[key]} {group}\n")
+    with open(os.path.join(OUT, "darkness_bands.dat"), "w", newline="\n") as f:
+        f.write("row low median high count\n")
+        for key, row in SCALE_ROWS.items():
+            v = groups[key]
+            f.write(f"{row} {quantile(v, 0.05):.1f} {quantile(v, 0.5):.1f} {quantile(v, 0.95):.1f} {len(v)}\n")
+
+    for name in ("bubble_roundness.dat", "bubble_scatter.dat", "bubble_corner.dat",
+                 "darkness_dots.dat", "darkness_bands.dat"):
         print(os.path.join(OUT, name))
 
 

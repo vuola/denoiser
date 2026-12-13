@@ -142,8 +142,12 @@ Darkness is therefore used only for candidates at least 30 slices
 Shorter ones are judged by their roundness and by comparison with pasted
 bubbles.
 
-\paragraph{Bubbles pasted into the scan.}
-To see what a real bubble looks like to the search and to both measures,
+\paragraph{Known cases.}
+Before judging the candidates, the measures were tried where the answer is
+known. Plain resin and air need no preparation: the 20-slice check was run
+on 3\,000 straight tubes placed at random in resin, away from any
+candidate, and on tubes placed in the air of the bore hole. Bubbles had to
+be made. To see what a real bubble looks like to the search and to both measures,
 136 artificial bubbles were cut out of the bore-hole air, set to the local
 air level, and pasted at random places into a copy of the scan, with its
 real noise and fibres: balls 10--80\um\ across, ellipsoids three times as
@@ -172,15 +176,66 @@ and tested exactly like the scan.
 
 \paragraph{Results.}
 The large candidates are less round than the pasted bubbles
-(Figure~\ref{fig:roundness}): 0.53--0.81 against 0.77--0.95. In the
-darkness check (Figure~\ref{fig:scatter}) the pasted tubes read 57--110\,\%
-(median 94\,\%), close to air as they should; the pasted ellipsoids read
-about 55\,\% median and the balls of 80\um\ about 50\,\%, those of 60\um\ only
-about 15\,\%, because they narrow towards their ends. The 41 candidates
-long enough for the check read a median of only 18\,\%. They are 30 to
+(Figure~\ref{fig:roundness}): 0.53--0.81 against 0.77--0.95.
+Figure~\ref{fig:darkness} puts all darkness readings on one scale. Random
+resin reads a median of $-4$\,\%, the pasted tubes 94\,\%, close to air as
+they should; the pasted ellipsoids read about 60\,\% and the balls of
+80\um\ about 55\,\%, less because they narrow towards their ends. The balls
+of 60\um\ are too short for 20 readings and read only about 15\,\%. The 41
+candidates long enough for the check read a median of only 18\,\%, a
+little above random resin. Part of that difference comes from the search,
+which kept the candidates for being dark, while the random tubes were
+never selected; the pasted bubbles passed the same search and are the fair
+comparison.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.78\textwidth, height=5.2cm,
+  xmin=-100, xmax=150, ymin=0.4, ymax=6.6, clip=false,
+  xtick={-100,-50,0,50,100,150},
+  ytick={1,2,3,4,5,6}, y dir=reverse,
+  yticklabels={{bore-hole air (1\,018)}, {pasted tubes (14)},
+    {pasted ellipsoids (15)}, {pasted balls, 80\um\ (8)},
+    {\textbf{candidates (41)}}, {resin, random tubes (3\,000)}},
+  xlabel={darkness (\%)}, tick label style={font=\small}, label style={font=\small}]
+\draw[gray, dashed] (axis cs:0,0.4) -- (axis cs:0,6.6);
+\draw[gray, dashed] (axis cs:100,0.4) -- (axis cs:100,6.6);
+\draw[gray, dotted, thick] (axis cs:75,0.4) -- (axis cs:75,6.6);
+\node[font=\scriptsize, gray, anchor=south] at (axis cs:0,0.4) {epoxy};
+\node[font=\scriptsize, gray, anchor=south] at (axis cs:75,0.4) {75\,\%};
+\node[font=\scriptsize, gray, anchor=south] at (axis cs:100,0.4) {air};
+\pgfplotstableread{figures/darkness_bands.dat}\bands
+\foreach \r in {0,5} {
+  \pgfplotstablegetelem{\r}{low}\of\bands \let\lo\pgfplotsretval
+  \pgfplotstablegetelem{\r}{high}\of\bands \let\hi\pgfplotsretval
+  \pgfplotstablegetelem{\r}{row}\of\bands \let\y\pgfplotsretval
+  \edef\temp{\noexpand\draw[gray!45, line width=7pt] (axis cs:\lo,\y) -- (axis cs:\hi,\y);}
+  \temp
+}
+\addplot[only marks, mark=*, mark size=1.6pt, color=red!75!black, fill opacity=0.55, draw opacity=0.8]
+  table[x=darkness, y=row, discard if not={group}{candidate}] {figures/darkness_dots.dat};
+\addplot[only marks, mark=*, mark size=1.6pt, color=blue!65, fill opacity=0.55, draw opacity=0.8]
+  table[x=darkness, y=row, discard if not={group}{pasted}] {figures/darkness_dots.dat};
+\addplot[only marks, mark=|, mark size=6pt, line width=1.6pt, color=black]
+  table[x=median, y=row] {\bands};
+\end{axis}
+\end{tikzpicture}
+\caption{Darkness by the 20-slice check, for everything with at least 20
+readings; the count of each line is in brackets. Black tick: median; dots:
+single candidates and pasted bubbles; grey bar: the middle 90\,\% of the
+random tubes in resin and in the bore-hole air. The random tubes did not
+pass the search, so the selection does not lift them as it lifts the
+candidates. Bore-hole air reads above 100\,\% because one air level is used
+for the whole bore hole.}
+\label{fig:darkness}
+\end{figure}
+
+These 41 candidates are 30 to
 160 slices long and only 5 to 11 voxels wide, three to nineteen times
 longer than wide, running along the fibres like the tubes, so they would read like the tubes if they held air: they are
-resin of somewhat lower density. A round bubble of 60\um\ would also read
+resin, perhaps of somewhat lower density. A round bubble of 60\um\ would also read
 little, but it spans only 24 slices and is too short for the check; for
 round shapes the roundness decides. Five candidates read more than 75\,\%. Two of them,
 candidates 11 and 26, lie well inside the rod: in each, the darkest spot

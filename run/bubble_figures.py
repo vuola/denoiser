@@ -16,10 +16,13 @@ Writes into latex/figures/:
                            class: tube, ellipsoid, large (candidate of
                            2 000 voxels or more), small (500-1 999); label:
                            the id of candidates darker than 75 % with 20
-                           checks or more, else empty ({}); anchor: where
-                           the label sits against its dot (LABEL_ANCHOR),
-                           so that the labels of the dark cluster do not
-                           overlap
+                           checks or more, else empty ({})
+    bubble_labels.dat      the labelled candidates of bubble_scatter.dat:
+                           their dot, the step from the dot to the label
+                           (LABEL_AT, chosen by eye in the free space of
+                           the chart) and the label; the chart draws a
+                           thin line from dot to label, so that the labels
+                           stay readable beside the dense pasted bubbles
     bubble_corner.dat      the corner where the pasted tubes lie: from the
                            lowest 5 % of their roundness and darkness up
     darkness_dots.dat      darkness (%) of every candidate and every pasted
@@ -59,11 +62,9 @@ MIN_READINGS = 20
 # (docs/log.md, chapter 25)
 AIR_Z_MAX = 1450
 OUT = "latex/figures"
-# TikZ anchor of a label against its dot, as an angle (0 east: the label
-# sits to the left of its dot; 90 north: below; 45 north east: below left;
-# 225 south west: above right; 315 south east: above left); chosen by eye
-# for the dark candidates, which lie close together
-LABEL_ANCHOR = {"11": 90, "26": 225, "35": 0, "424": 90}
+# where the label of a dark candidate sits, in chart units (roundness,
+# darkness %), chosen by eye in the free space of the chart
+LABEL_AT = {"2": (0.66, 100), "11": (0.74, 135), "26": (0.84, 140), "35": (0.66, 70), "424": (0.93, 130)}
 
 
 def pasted_rows():
@@ -151,10 +152,15 @@ def main():
 
     pts = scatter_rows(rows, pasted)
     with open(os.path.join(OUT, "bubble_scatter.dat"), "w", newline="\n") as f:
-        f.write("roundness darkness class label anchor\n")
+        f.write("roundness darkness class label\n")
         for r, d, cls, label in pts:
-            anchor = LABEL_ANCHOR.get(label, 0)
-            f.write(f"{r:.3f} {d:.1f} {cls} {label} {anchor}\n")
+            f.write(f"{r:.3f} {d:.1f} {cls} {label}\n")
+    with open(os.path.join(OUT, "bubble_labels.dat"), "w", newline="\n") as f:
+        f.write("roundness darkness u v label\n")
+        for r, d, cls, label in pts:
+            if label != "{}":
+                lx, ly = LABEL_AT[label]
+                f.write(f"{r:.3f} {d:.1f} {lx - r:.3f} {ly - d:.1f} {label}\n")
 
     tubes = [p for p in pts if p[2] == "tube"]
     rs = sorted(p[0] for p in tubes)
@@ -176,7 +182,7 @@ def main():
             v = groups[key]
             f.write(f"{row} {quantile(v, 0.05):.1f} {quantile(v, 0.5):.1f} {quantile(v, 0.95):.1f} {len(v)}\n")
 
-    for name in ("bubble_roundness.dat", "bubble_scatter.dat", "bubble_corner.dat",
+    for name in ("bubble_roundness.dat", "bubble_scatter.dat", "bubble_labels.dat", "bubble_corner.dat",
                  "darkness_dots.dat", "darkness_bands.dat"):
         print(os.path.join(OUT, name))
 

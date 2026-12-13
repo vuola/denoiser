@@ -271,24 +271,27 @@ remain unresolved. Appendix~\ref{app:candidates} lists the candidates.
   table[x=roundness, y=darkness, discard if not={class}{tube}] {figures/bubble_scatter.dat};
 \addplot[only marks, mark=square*, mark size=1.6pt, color=blue!35]
   table[x=roundness, y=darkness, discard if not={class}{ellipsoid}] {figures/bubble_scatter.dat};
-\addplot[only marks, mark=*, mark size=1.9pt, color=red!75!black,
-  nodes near coords, point meta=explicit symbolic,
-  visualization depends on={\thisrow{anchor} \as \labelanchor},
-  every node near coord/.style={font=\scriptsize, color=black, anchor=\labelanchor, inner sep=1.5pt}]
-  table[x=roundness, y=darkness, meta=label, discard if not={class}{large}] {figures/bubble_scatter.dat};
-\addplot[only marks, mark=*, mark size=1.2pt, color=red!35,
-  nodes near coords, point meta=explicit symbolic,
-  visualization depends on={\thisrow{anchor} \as \labelanchor},
-  every node near coord/.style={font=\scriptsize, color=black, anchor=\labelanchor, inner sep=1.5pt}]
-  table[x=roundness, y=darkness, meta=label, discard if not={class}{small}] {figures/bubble_scatter.dat};
+\addplot[only marks, mark=*, mark size=1.9pt, color=red!75!black]
+  table[x=roundness, y=darkness, discard if not={class}{large}] {figures/bubble_scatter.dat};
+\addplot[only marks, mark=*, mark size=1.2pt, color=red!35]
+  table[x=roundness, y=darkness, discard if not={class}{small}] {figures/bubble_scatter.dat};
+\addplot[quiver={u=\thisrow{u}, v=\thisrow{v}}, black!70, thin, forget plot]
+  table[x=roundness, y=darkness] {figures/bubble_labels.dat};
+\addplot[only marks, mark=*, mark size=1.4pt, draw=black, fill=red!75!black, forget plot]
+  table[x=roundness, y=darkness] {figures/bubble_labels.dat};
+\addplot[only marks, mark=none, forget plot, nodes near coords, point meta=explicit symbolic,
+  every node near coord/.style={font=\scriptsize, anchor=center, fill=white, draw=black!50,
+    rounded corners=1pt, inner sep=1.2pt}]
+  table[x expr=\thisrow{roundness}+\thisrow{u}, y expr=\thisrow{darkness}+\thisrow{v}, meta=label]
+  {figures/bubble_labels.dat};
 \legend{pasted tube, {pasted ball or ellipsoid}, {candidate, $\geq$\,2\,000 voxels}, {candidate, 500--1\,999}}
 \end{axis}
 \end{tikzpicture}
 \caption{Darkness by the 20-slice check against roundness, for the
 candidates of 500 voxels or more that are long enough for the check, and
 for the pasted bubbles. The shaded corner starts at the lowest 5\,\% of the
-pasted tubes. Candidates darker than 75\,\% with 20 checks or more carry
-their number. Ellipsoids read less, because they taper towards their ends.}
+pasted tubes. Candidates darker than 75\,\% with 20 readings or more are
+outlined and carry their number. Ellipsoids read less, because they taper towards their ends.}
 \label{fig:scatter}
 \end{figure}
 

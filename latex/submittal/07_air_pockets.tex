@@ -120,12 +120,12 @@ analysis: a quantity measured on the same noisy data that selected the region
 is biased, and selection and measurement should use independent data
 \cite{kriegeskorte_circular_2009}. On the other hand, measuring the darkness of
 a candidate requires looking inside the candidate volume. The process can be 
-split into two steps; first find location of the cavity, then measure the 
-darkness of the cavity with an independent voxel from inside the candidate 
-volume. \emph{20-slice check} finds, in each slice, the darkest spot
-($3\times3$ voxels) of the candidate and reads the same spot exactly 20
-slices up and down; the respective grey value, if still located inside the 
-candidate volume, is called a \emph{reading}. The darkness of the candidate 
+split into two steps; first find location of the cavity, then read the darkness
+at a place chosen by that location but measured in other slices so that the noise
+of the first location is not read again. \emph{20-slice check} finds, in each slice, 
+the darkest spot ($3\times3$ voxels) of the candidate and reads the same spot 
+exactly 20 slices up and down; the respective grey value, if the candidate still
+reaches that site, is called a \emph{reading}. The darkness of the candidate 
 is the mean of successful readings. A real cavity along the fibres still gives 
 low readings, while a dip of the noise does not.
 
@@ -138,10 +138,10 @@ those of the spot, so the noise there is new. The dilution still limits
 what the check can tell. It reads air only where the shape runs on for at
 least eight slices on either side of the reading. 
 Darkness is therefore used only for candidates at least 30 slices
-(75\um) long, which gives each at least 20 readings well inside the shape;
-shorter ones are judged by their roundness and by comparison with pasted
+(75\um) long, which gives each at least 20 readings.
+Shorter ones are judged by their roundness and by comparison with pasted
 bubbles.
- 
+
 \paragraph{Bubbles pasted into the scan.}
 To see what a real bubble looks like to the search and to both measures,
 136 artificial bubbles were cut out of the bore-hole air, set to the local

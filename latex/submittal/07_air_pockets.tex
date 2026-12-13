@@ -112,38 +112,36 @@ The roundness of a candidate is the mean over its slices, weighted by area.
 
 \paragraph{Is it as dark as air?}
 Darkness is measured on a scale from 0\,\% at the local epoxy level to
-100\,\% at the local air level. It cannot be read from the candidate's own
-voxels: the search kept exactly those voxels where the noise happened to
-be dark, so they read as air whatever the region is. This is the
-selection bias known in image analysis as circular analysis: a quantity
-measured on the same noisy data that selected the region is biased, and
-selection and measurement must use independent data
-\cite{kriegeskorte_circular_2009}. Instead, the
-\emph{20-slice check} finds, in each slice, the darkest spot
+100\,\% at the local air level. Checking darkness from a candidate's own
+voxels raises a potential issue: the search may have kept exactly those voxels 
+where the noise happened to be dark, so these voxels read as air whatever 
+the candidate is. This is the selection bias known in image analysis as circular 
+analysis: a quantity measured on the same noisy data that selected the region 
+is biased, and selection and measurement should use independent data
+\cite{kriegeskorte_circular_2009}. On the other hand, measuring the darkness of
+a candidate requires looking inside the candidate volume. The process can be 
+split into two steps; first find location of the cavity, then measure the 
+darkness of the cavity with an independent voxel from inside the candidate 
+volume. \emph{20-slice check} finds, in each slice, the darkest spot
 ($3\times3$ voxels) of the candidate and reads the same spot exactly 20
-slices up and down; the respective grey value if drawn from the candidate's 
-own voxel is called a \emph{reading}. The darkness of the candidate is the mean 
-of these readings. A real cavity along the fibres still gives low readings, 
-while a dip of the noise does not.
+slices up and down; the respective grey value, if still located inside the 
+candidate volume, is called a \emph{reading}. The darkness of the candidate 
+is the mean of successful readings. A real cavity along the fibres still gives 
+low readings, while a dip of the noise does not.
 
-Unlike the search, the check reads the filtered scan, the mean along $z$
-of Section~\ref{sec:denoising}. The search must not use it, because it would
-dilute a short bubble and miss it. The check comes after the candidate is
-found, and needs a reading with little noise: the mean along $z$ leaves
+Unlike the candidate search, the 20-slice check reads the filtered scan, 
+the mean along $z$ of Section~\ref{sec:denoising}. The search must use raw scans 
+to avoid diluting bubbles. The check comes after the candidate is already found, 
+and needs a reading with little noise: the mean along $z$ leaves
 0.44 of the noise, and 20 slices away its 17 slices share no voxel with
 those of the spot, so the noise there is new. The dilution still limits
 what the check can tell. It reads air only where the shape runs on for at
-least eight slices on either side of the reading, as a tube along the
-fibres does; a round bubble narrows towards its ends and reads less.
+least eight slices on either side of the reading. 
 Darkness is therefore used only for candidates at least 30 slices
 (75\um) long, which gives each at least 20 readings well inside the shape;
 shorter ones are judged by their roundness and by comparison with pasted
-bubbles. Noise does not set this limit. Applied to straight tubes placed at
-random in resin, away from any candidate, the check reads below 40\,\% at
-95\,\% of the places and above 75\,\% at fewer than one in a hundred,
-whether it has 4 readings or 100; in the air of the bore hole it reads
-about 100\,\%.
-
+bubbles.
+ 
 \paragraph{Bubbles pasted into the scan.}
 To see what a real bubble looks like to the search and to both measures,
 136 artificial bubbles were cut out of the bore-hole air, set to the local

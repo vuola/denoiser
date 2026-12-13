@@ -27,7 +27,14 @@ by a face, an edge or a corner form one region, and each region that
 contains at least one seed is a \emph{candidate}; regions without a seed
 are dropped. Since neighbouring seeds' cubes overlap, a region can extend
 far beyond one cube: it follows the dark area for as long as seeds
-continue, and ends at most three voxels past the outermost seed.
+continue, and ends at most three voxels past the outermost seed. The
+method combines standard steps of image analysis: a strict threshold for
+the seeds and a looser one for their extent, keeping only regions that
+hold a seed, is hysteresis thresholding \cite{canny_computational_1986};
+growing regions outward from seeds is the idea of seeded region growing
+\cite{adams_seeded_1994}; and the regions are found by connected-component
+labelling. The limit of three voxels past the seeds is specific to this
+work.
 
 \begin{figure}[htbp]
 \centering

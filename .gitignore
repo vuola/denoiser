@@ -95,3 +95,6 @@ __pycache__/
 # Submittal: author details and the 2024 report stay local
 /latex/author.tex
 /latex/2024_report/
+
+# Local copies of cited papers (copyrighted, not for the public repository)
+/docs/papers/

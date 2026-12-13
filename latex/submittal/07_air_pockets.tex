@@ -121,8 +121,10 @@ selection and measurement must use independent data
 \cite{kriegeskorte_circular_2009}. Instead, the
 \emph{20-slice check} finds, in each slice, the darkest spot
 ($3\times3$ voxels) of the candidate and reads the same spot exactly 20
-slices up and down; darkness is the mean of these readings. A real cavity
-along the fibres is still there; a dip of the noise is not.
+slices up and down; the respective grey value if drawn from the candidate's 
+own voxel is called a \emph{reading}. The darkness of the candidate is the mean 
+of these readings. A real cavity along the fibres still gives low readings, 
+while a dip of the noise does not.
 
 Unlike the search, the check reads the filtered scan, the mean along $z$
 of Section~\ref{sec:denoising}. The search must not use it, because it would
